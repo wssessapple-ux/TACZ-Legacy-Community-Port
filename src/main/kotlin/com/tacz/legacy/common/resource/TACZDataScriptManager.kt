@@ -57,6 +57,13 @@ internal object TACZDataScriptManager {
         LoadState.install(g)
         LuaC.install(g)
 
+        // 建立沙盒：枪包脚本只能通过 require 引用其它枪包脚本，不允许读取/执行本地文件
+        g.set("dofile", LuaValue.NIL)
+        g.set("loadfile", LuaValue.NIL)
+        // S9 F01：require 搜索器截断为仅 preload——默认的文件/Java 类搜索器允许
+        // require("os")/("io")/("luajava") 恢复系统库，必须摘除（安全记录 2026-11-12 F01）。
+        LuaSandbox.hardenRequireToPreload(g)
+
         // 注入全局常量：ReloadState.StateType 枚举
         for (stateType in ReloadState.StateType.entries) {
             g.set(stateType.name, LuaValue.valueOf(stateType.ordinal))

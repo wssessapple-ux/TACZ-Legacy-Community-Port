@@ -957,6 +957,12 @@ internal object TACZClientAssetManager {
         globals.load(org.luaj.vm2.lib.StringLib())
         globals.load(JseMathLib())
         LuaC.install(globals)
+        // 建立沙盒：枪包脚本只能通过 require 引用其它枪包脚本，不允许读取/执行本地文件
+        globals.set("dofile", LuaValue.NIL)
+        globals.set("loadfile", LuaValue.NIL)
+        // S9 F01：require 搜索器截断为仅 preload——默认的文件/Java 类搜索器允许
+        // require("os")/("io")/("luajava") 恢复系统库，必须摘除（安全记录 2026-11-12 F01）。
+        com.tacz.legacy.common.resource.LuaSandbox.hardenRequireToPreload(globals)
         return globals
     }
 
