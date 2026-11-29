@@ -160,6 +160,7 @@ MeshVboStats 遥测（F3 右侧三行）
 | --- | --- | --- |
 | `StaticMeshData` | `TACZClientAssetManager` 的两个 mesh map | 资源重载时 `gltfMeshes` 纳入清空；**`objMeshes` 尚未纳入重载清理**（见已知限制） |
 | `Mesh` / `MeshVbo` | `GltfMeshRenderer` 的三个缓存 map | 按键跨帧复用；几何参数变更走 `markDirty()` 下帧重传 |
+| Bedrock 配件烘焙 Mesh | `BedrockAttachmentModel` 实例懒缓存；物品栏 TEISR 另按模型位置缓存 | 第三人称用腰射态网格；第一人称按瞄准进度选腰射/开镜态两份网格，开镜态剔除 ADS-hide 件子树；stencil 临时揭示件、功能件、曲线件、noStencil 降级路径仍走 immediate；资源重载时 `TACZClientAssetManager` 遍历附件索引并调 TEISR `releaseBakedMeshes()` 回收 |
 | 单网格 VBO | `MeshVbo` | `Mesh.destroyVbo()` → `MeshVbo.destroy()` 释放缓冲 |
 
 - **参数变更**：`setScale` / `setFlipY` 与现值不同才打脏标记，避免无谓重传。

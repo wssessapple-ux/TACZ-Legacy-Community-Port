@@ -11,7 +11,10 @@ import com.tacz.legacy.client.model.bedrock.BedrockPart;
 import com.tacz.legacy.client.model.bedrock.ModelRendererWrapper;
 import com.tacz.legacy.client.model.functional.BeamRenderer;
 import com.tacz.legacy.client.model.functional.TextShowRender;
+import com.tacz.legacy.client.model.mesh.Mesh;
 import com.tacz.legacy.client.util.RenderHelper;
+import com.tacz.legacy.client.resource.mesh.BedrockMeshBaker;
+import com.tacz.legacy.client.resource.mesh.StaticMeshData;
 import com.tacz.legacy.client.resource.pojo.display.gun.TextShow;
 import com.tacz.legacy.client.resource.pojo.model.BedrockModelPOJO;
 import com.tacz.legacy.client.resource.pojo.model.BedrockVersion;
@@ -90,10 +93,23 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private ItemStack attachmentItem;
     private boolean isScope = false;
     private boolean isSight = false;
-    /** 腰射判定门槛：与无模板降级路径的分划/遮罩门控（0.05F）口径一致。 */
-    private static final float HIP_FIRE_PROGRESS_THRESHOLD = 0.05F;
     @Nullable
     private net.minecraft.util.ResourceLocation textureId;
+
+    /**
+     * Lazily baked VBO mesh for the persistent, visible static cubes of this attachment.
+     * {@code null} after a failed/unsupported bake (curved cubes, empty geometry) means the
+     * caller keeps drawing immediate mode. Temporary reveals, stencil optic/division parts,
+     * beams and functional renderers stay on the immediate-mode path regardless.
+     */
+    // Hip-fire / third-person variant: initial visibility state, ADS-hide parts included.
+    @Nullable
+    private Mesh bakedMesh;
+    private boolean bakeAttempted = false;
+    // Aim (ADS) variant: ADS-hide parts excluded. Built only when the model has such parts.
+    @Nullable
+    private Mesh bakedMeshAds;
+    private boolean bakeAdsAttempted = false;
 
     /** cliptest 实验用的平面方程缓冲（4 个 double）。 */
     private static final java.nio.DoubleBuffer CLIP_EQUATION = org.lwjgl.BufferUtils.createDoubleBuffer(4);
@@ -309,13 +325,11 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         }
 
         if (firstPerson) {
-            // 腰射（瞄准进度≈0）时跳过 stencil/ocular/division 整套开镜专属分层：遮罩圆盘
-            // 退化到 0、分划本就不显示，这套模板写入、临时件绘制和眼盒投影全是空转。这里
-            // 只画镜身静态几何（super.render），进入开镜过程后再走下面的模板分层。
-            if (resolveCurrentAimingProgress() <= HIP_FIRE_PROGRESS_THRESHOLD) {
-                super.render();
-                logScopeDiag("hip-shortcut");
-            } else if (isScope && isSight) {
+            // 第一人称腰射与开镜走同一套模板分层（对齐上游 TACZ renderScope）：镜身按
+            // EQUAL 0 绘制，目镜轮廓内的镜筒内壁被模板剔除，避免直视镂空目镜口钻进空筒、
+            // 看到无贴图/背面内壁形成的大圆黑腔。腰射 progress≈0 时遮罩圆盘退化到 0、
+            // 分划板被 invertedMask 模板挡住画不出，不影响内壁剔除。
+            if (isScope && isSight) {
                 renderBoth();
                 logScopeDiag("both");
             } else if (isScope) {
@@ -325,16 +339,24 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
                 renderSight();
                 logScopeDiag("sight");
             } else {
-                super.render();
+                renderStaticBody();
             }
         } else {
+            // Bake before any temporary reveal touches the visible flags, so the cached
+            // mesh reflects the initial static visibility state. Third-person never hides
+            // ADS parts, so the hip-fire variant applies here.
+            Mesh baked = resolveBakedMesh(false);
             if (scopeBodyPath != null) {
                 renderTempPart(scopeBodyPath);
             }
             if (ocularRingPath != null) {
                 renderTempPart(ocularRingPath);
             }
-            super.render();
+            if (baked != null) {
+                baked.draw();
+            } else {
+                super.render();
+            }
         }
 
         if (isScope || isSight) {
@@ -346,6 +368,84 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         this.attachmentItem = attachmentItem;
         this.currentGunItem = currentGunItem;
         super.renderBloom();
+    }
+
+    /**
+     * Lazily bake the persistent static cubes into a reusable VBO mesh. The bake reads the
+     * initial visibility state, so hidden optic/division/scope-view subtrees and any
+     * temporarily revealed parts are excluded; curved cubes or an empty model abort the bake
+     * and fall back to immediate mode.
+     *
+     * @param adsVariant true to build the aim-state mesh that excludes ADS-hide parts; only
+     *        meaningful when the model actually has such parts.
+     */
+    @Nullable
+    private Mesh resolveBakedMesh(boolean adsVariant) {
+        if (!adsVariant) {
+            if (bakeAttempted) {
+                return bakedMesh;
+            }
+            bakeAttempted = true;
+            bakedMesh = wrapMesh(BedrockMeshBaker.bake(this));
+            return bakedMesh;
+        }
+        if (bakeAdsAttempted) {
+            return bakedMeshAds;
+        }
+        bakeAdsAttempted = true;
+        Set<BedrockPart> excluded = collectAdsHideParts();
+        StaticMeshData data = excluded.isEmpty() ? null : BedrockMeshBaker.bake(this, excluded);
+        bakedMeshAds = wrapMesh(data);
+        return bakedMeshAds;
+    }
+
+    @Nullable
+    private Mesh wrapMesh(@Nullable StaticMeshData data) {
+        if (data == null || data.isEmpty()) {
+            return null;
+        }
+        Mesh mesh = new Mesh(data, "attachment");
+        // Bedrock models are already in MC Y-down space; keep the default 16-unit scale.
+        mesh.setFlipY(false);
+        mesh.setScale(16.0F);
+        return mesh;
+    }
+
+    /** References to the ADS-hide wrapper parts, for subtree exclusion during baking. */
+    private Set<BedrockPart> collectAdsHideParts() {
+        Set<BedrockPart> parts = new HashSet<>();
+        for (ModelRendererWrapper wrapper : adsHideWrappers) {
+            parts.add(wrapper.getModelRenderer());
+        }
+        return parts;
+    }
+
+    /**
+     * Draw the persistent static body. Picks the hip-fire or aim-state cached mesh to match
+     * the current ADS progress; any model the baker rejected falls back to immediate mode.
+     */
+    private void renderStaticBody() {
+        boolean aiming = !adsHideWrappers.isEmpty() && resolveCurrentAimingProgress() > 0.5F;
+        Mesh mesh = resolveBakedMesh(aiming);
+        if (mesh != null) {
+            mesh.draw();
+        } else {
+            super.render();
+        }
+    }
+
+    /** Release the cached VBO/IBO buffers on gun-pack reload or client stop. Render-thread only. */
+    public void releaseBakedMesh() {
+        if (bakedMesh != null) {
+            bakedMesh.destroyVbo();
+            bakedMesh = null;
+        }
+        if (bakedMeshAds != null) {
+            bakedMeshAds.destroyVbo();
+            bakedMeshAds = null;
+        }
+        bakeAttempted = false;
+        bakeAdsAttempted = false;
     }
 
     private void renderLaserBeams() {
@@ -391,7 +491,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             resetStencilState();
             RenderHelper.disableItemEntityStencilTest();
         }
-        super.render();
+        renderStaticBody();
     }
 
     private void renderSight() {
@@ -399,7 +499,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             if (scopeBodyPath != null) {
                 renderTempPart(scopeBodyPath);
             }
-            super.render();
+            renderStaticBody();
             return;
         }
         logFocusedSmokeOpticRender("sight");
@@ -414,7 +514,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         if (scopeBodyPath != null) {
             renderTempPart(scopeBodyPath);
         }
-        super.render();
+        renderStaticBody();
     }
 
     private void renderScope() {
@@ -441,7 +541,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             resetStencilState();
             RenderHelper.disableItemEntityStencilTest();
         }
-        super.render();
+        renderStaticBody();
     }
 
     /**

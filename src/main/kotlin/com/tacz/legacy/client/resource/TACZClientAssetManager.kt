@@ -16,6 +16,7 @@ import com.tacz.legacy.client.resource.index.ClientAttachmentIndex
 import com.tacz.legacy.client.resource.gltf.GltfAnimationData
 import com.tacz.legacy.client.renderer.gltf.GltfMeshRenderer
 import com.tacz.legacy.client.renderer.item.TACZGunItemRenderer
+import com.tacz.legacy.client.renderer.item.TACZAttachmentItemRenderer
 import com.tacz.legacy.client.resource.gltf.GltfAnimationParser
 import com.tacz.legacy.client.resource.gltf.GltfMeshParser
 import com.tacz.legacy.client.resource.mesh.StaticMeshData
@@ -389,6 +390,9 @@ internal object TACZClientAssetManager {
         packSources.clear()
         scripts.clear()
         pendingScriptSources.clear()
+        attachmentIndices.values.forEach { index ->
+            index.getAttachmentModel()?.releaseBakedMesh()
+        }
         attachmentIndices.clear()
         gunDisplayInstances.clear()
         ammoShellRenderAssets.clear()
@@ -397,6 +401,7 @@ internal object TACZClientAssetManager {
         // Drop GPU-side mesh caches (VBO/IBO) together with the parsed snapshot.
         GltfMeshRenderer.releaseAll()
         TACZGunItemRenderer.releaseBakedMeshes()
+        TACZAttachmentItemRenderer.releaseBakedMeshes()
     }
 
     private fun buildAmmoShellRenderAsset(ammoId: ResourceLocation): ShellRenderAsset? {

@@ -73,4 +73,22 @@ class BedrockMeshBakerTest {
         assertNotNull(mesh)
         assertEquals(24, mesh!!.vertexCount)
     }
+
+    @Test
+    fun `excluded subtree is skipped from baked mesh`() {
+        val root = BedrockPart("root")
+        val kept = BedrockPart("kept")
+        kept.cubes.add(boxCube())
+        val hidden = BedrockPart("hidden")
+        hidden.cubes.add(boxCube())
+        root.children.add(kept)
+        root.children.add(hidden)
+
+        val mesh = BedrockMeshBaker.bakeRoots(listOf(root), setOf(hidden))
+
+        assertNotNull(mesh)
+        // Only the kept box survives: 24 vertices, 36 indices.
+        assertEquals(24, mesh!!.vertexCount)
+        assertEquals(36, mesh.indices.size)
+    }
 }

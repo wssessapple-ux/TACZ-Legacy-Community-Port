@@ -4,7 +4,9 @@ import com.tacz.legacy.api.item.IAttachment
 import com.tacz.legacy.client.model.SlotModel
 import com.tacz.legacy.client.model.TACZPerspectiveAwareBakedModel
 import com.tacz.legacy.client.model.bedrock.BedrockModel
+import com.tacz.legacy.client.model.mesh.Mesh
 import com.tacz.legacy.client.resource.TACZClientAssetManager
+import com.tacz.legacy.client.resource.mesh.BedrockMeshBaker
 import com.tacz.legacy.client.resource.pojo.display.attachment.AttachmentDisplay
 import com.tacz.legacy.common.resource.TACZGunPackPresentation
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
@@ -27,6 +29,9 @@ import net.minecraftforge.fml.relauncher.SideOnly
 @SideOnly(Side.CLIENT)
 internal object TACZAttachmentItemRenderer : TileEntityItemStackRenderer() {
     private val SLOT_MODEL = SlotModel()
+
+    /** Baked static mesh cache keyed by attachment model location; null = attempted but unsupported/empty. */
+    private val bakedMeshCache = LinkedHashMap<ResourceLocation, Mesh?>()
 
     override fun renderByItem(stack: ItemStack) {
         renderByItem(stack, 1.0f)
@@ -83,11 +88,32 @@ internal object TACZAttachmentItemRenderer : TileEntityItemStackRenderer() {
             GlStateManager.DestFactor.ZERO,
         )
 
-        model.render()
+        val baked = obtainBakedMesh(modelLoc, model)
+        if (baked != null) baked.draw() else model.render()
 
         GlStateManager.disableBlend()
         GlStateManager.disableRescaleNormal()
         GlStateManager.popMatrix()
+    }
+
+    private fun obtainBakedMesh(modelLocation: ResourceLocation?, model: BedrockModel): Mesh? {
+        if (modelLocation == null) return null
+        bakedMeshCache[modelLocation]?.let { return it }
+        val data = BedrockMeshBaker.bake(model)
+        val mesh = if (data != null && !data.isEmpty()) {
+            Mesh(data, "attachment-item").apply {
+                setFlipY(false)
+                setScale(16.0f)
+            }
+        } else null
+        bakedMeshCache[modelLocation] = mesh
+        return mesh
+    }
+
+    /** Release cached VBO/IBO buffers on gun-pack reload or client stop. Render-thread only. */
+    fun releaseBakedMeshes() {
+        bakedMeshCache.values.forEach { it?.destroyVbo() }
+        bakedMeshCache.clear()
     }
 
     private fun renderSlotTexture(display: AttachmentDisplay) {

@@ -13,6 +13,7 @@ import org.joml.Vector3f;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Bakes a static bedrock model's box/per-face cubes into a {@link StaticMeshData}
@@ -46,12 +47,27 @@ public final class BedrockMeshBaker {
      */
     @Nullable
     public static StaticMeshData bake(BedrockModel model) {
-        return bakeRoots(model.getShouldRender());
+        return bakeRoots(model.getShouldRender(), null);
+    }
+
+    /**
+     * Bake with an explicit set of parts excluded: their whole subtree is skipped. Used to
+     * cache a second, ADS-hidden variant that omits the parts an optic hides on aim.
+     */
+    @Nullable
+    public static StaticMeshData bake(BedrockModel model, @Nullable Set<BedrockPart> excluded) {
+        return bakeRoots(model.getShouldRender(), excluded);
     }
 
     /** Package-visible root overload for direct part-tree tests. */
     @Nullable
     static StaticMeshData bakeRoots(List<BedrockPart> roots) {
+        return bakeRoots(roots, null);
+    }
+
+    /** Package-visible root overload with an explicit exclusion set. */
+    @Nullable
+    static StaticMeshData bakeRoots(List<BedrockPart> roots, @Nullable Set<BedrockPart> excluded) {
         List<Float> positions = new ArrayList<>();
         List<Float> uvs = new ArrayList<>();
         List<Float> normals = new ArrayList<>();
@@ -60,7 +76,7 @@ public final class BedrockMeshBaker {
 
         Matrix4f identity = new Matrix4f();
         for (BedrockPart root : roots) {
-            walk(root, identity, positions, uvs, normals, indices, unsupported);
+            walk(root, identity, positions, uvs, normals, indices, unsupported, excluded);
             if (unsupported[0]) {
                 return null;
             }
@@ -78,8 +94,12 @@ public final class BedrockMeshBaker {
 
     private static void walk(BedrockPart part, Matrix4f parent,
                              List<Float> positions, List<Float> uvs, List<Float> normals,
-                             List<Integer> indices, boolean[] unsupported) {
+                             List<Integer> indices, boolean[] unsupported,
+                             @Nullable Set<BedrockPart> excluded) {
         if (!part.visible || unsupported[0]) {
+            return;
+        }
+        if (excluded != null && excluded.contains(part)) {
             return;
         }
 
@@ -112,7 +132,7 @@ public final class BedrockMeshBaker {
         }
 
         for (BedrockPart child : part.children) {
-            walk(child, world, positions, uvs, normals, indices, unsupported);
+            walk(child, world, positions, uvs, normals, indices, unsupported, excluded);
         }
     }
 
