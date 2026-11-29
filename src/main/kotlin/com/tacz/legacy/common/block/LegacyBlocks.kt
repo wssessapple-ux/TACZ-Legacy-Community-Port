@@ -84,7 +84,7 @@ internal class LegacyGunSmithTableBlock(path: String) : LegacyBaseBlock(path, Ma
     override fun getRenderType(state: IBlockState): EnumBlockRenderType = EnumBlockRenderType.ENTITYBLOCK_ANIMATED
 
     override fun createNewTileEntity(worldIn: World, meta: Int): TileEntity = GunSmithTableTileEntity().apply {
-        blockId = requireNotNull(this@LegacyGunSmithTableBlock.registryName)
+        blockId = GunSmithTableTileEntity.resolveWorkbenchBlockId(requireNotNull(this@LegacyGunSmithTableBlock.registryName))
     }
 
     /**
@@ -122,6 +122,33 @@ internal class LegacyGunSmithTableBlock(path: String) : LegacyBaseBlock(path, Ma
             item.setBlockId(stack, tile.blockId)
         }
         return stack
+    }
+
+    /**
+     * 推迟方块移除：收获破坏时先不拆，让 [harvestBlock] 收集掉落物时 TileEntity 仍在，
+     * 掉落物才能带上 BlockId（与上游花盆式做法一致）。
+     */
+    override fun removedByPlayer(
+        state: IBlockState,
+        world: World,
+        pos: BlockPos,
+        player: EntityPlayer,
+        willHarvest: Boolean,
+    ): Boolean {
+        if (willHarvest) return true
+        return super.removedByPlayer(state, world, pos, player, willHarvest)
+    }
+
+    override fun harvestBlock(
+        worldIn: World,
+        player: EntityPlayer,
+        pos: BlockPos,
+        state: IBlockState,
+        te: TileEntity?,
+        stack: ItemStack,
+    ) {
+        super.harvestBlock(worldIn, player, pos, state, te, stack)
+        worldIn.setBlockToAir(pos)
     }
 
     override fun onBlockActivated(

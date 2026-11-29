@@ -2,6 +2,8 @@ package com.tacz.legacy.common.block.entity
 
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.api.DefaultAssets
+import com.tacz.legacy.common.resource.TACZGunPackPresentation
+import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
@@ -33,6 +35,13 @@ internal object LegacyBlockEntities {
 internal class GunSmithTableTileEntity : TileEntity() {
     internal var blockId: ResourceLocation = DefaultAssets.DEFAULT_BLOCK_ID
 
+    /**
+     * 实际生效的工作台 ID。
+     * 未在枪包中定义的 ID（例如已卸载/换包后的工作台、合成回退的注册名）
+     * 会回退到同方块的可用工作台，再否则默认枪匠台，避免 GUI 为空、配方串台。
+     */
+    internal fun resolvedBlockId(): ResourceLocation = resolveWorkbenchBlockId(blockId)
+
     override fun readFromNBT(compound: NBTTagCompound): Unit {
         super.readFromNBT(compound)
         if (compound.hasKey("BlockId")) {
@@ -53,6 +62,21 @@ internal class GunSmithTableTileEntity : TileEntity() {
 
     override fun onDataPacket(net: net.minecraft.network.NetworkManager, pkt: net.minecraft.network.play.server.SPacketUpdateTileEntity) {
         readFromNBT(pkt.nbtCompound)
+    }
+
+    internal companion object {
+        /**
+         * ID 在当前快照找不到时，先回退到同一物品（注册名）下的首个可用工作台，
+         * 再否则默认枪匠台。与上游 TACZ resolveWorkbenchBlockId 行为一致。
+         */
+        internal fun resolveWorkbenchBlockId(id: ResourceLocation): ResourceLocation {
+            val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+            if (snapshot.blocks.containsKey(id)) {
+                return id
+            }
+            return TACZGunPackPresentation.sortedBlocksForItem(snapshot, id).firstOrNull()?.id
+                ?: DefaultAssets.DEFAULT_BLOCK_ID
+        }
     }
 }
 

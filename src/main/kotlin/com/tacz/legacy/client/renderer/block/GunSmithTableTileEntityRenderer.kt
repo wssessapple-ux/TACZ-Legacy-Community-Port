@@ -30,7 +30,7 @@ internal class GunSmithTableTileEntityRenderer : TileEntitySpecialRenderer<GunSm
         destroyStage: Int,
         alpha: Float,
     ) {
-        val blockId: ResourceLocation = te.blockId
+        val blockId: ResourceLocation = te.resolvedBlockId()
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
 
         val displayId = TACZGunPackPresentation.resolveBlockDisplayId(snapshot, blockId) ?: return
