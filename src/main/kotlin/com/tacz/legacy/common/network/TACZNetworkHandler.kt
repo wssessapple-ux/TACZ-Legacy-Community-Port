@@ -42,6 +42,7 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageFpvControl>()
         registerC2S<ClientMessageFpvExit>()
         registerC2S<ClientMessageFpvReturn>()
+        registerC2S<ClientMessageAlbumOpen>()
 
         // Server -> Client (events)
         registerS2C(ServerMessageGunShoot.Handler::class.java, ServerMessageGunShoot::class.java)
@@ -58,6 +59,7 @@ public object TACZNetworkHandler {
         registerS2C(ServerMessageShootState.Handler::class.java, ServerMessageShootState::class.java)
         registerS2C(ServerMessageFpvControlState.Handler::class.java, ServerMessageFpvControlState::class.java)
         registerS2C(ServerMessageFpvReturnState.Handler::class.java, ServerMessageFpvReturnState::class.java)
+        registerS2C(ServerMessageAlbumSync.Handler::class.java, ServerMessageAlbumSync::class.java)
     }
 
     /**

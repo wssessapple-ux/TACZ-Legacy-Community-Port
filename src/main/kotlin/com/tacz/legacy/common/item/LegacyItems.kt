@@ -15,6 +15,7 @@ import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.EntityFpvDrone
 import com.tacz.legacy.common.entity.EntityGrenade
 import com.tacz.legacy.common.network.TACZNetworkHandler
+import com.tacz.legacy.common.network.message.client.ClientMessageAlbumOpen
 import com.tacz.legacy.common.network.message.event.ServerMessageFpvControlState
 import com.tacz.legacy.common.resource.BoltType
 import com.tacz.legacy.common.resource.GunDataAccessor
@@ -69,6 +70,7 @@ internal object LegacyItems {
     internal val GUN_MOB_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem().named("gun_mob_spawn_egg", LegacyCreativeTabs.TACTICAL)
     internal val GUN_MOB_ELITE_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem(elite = true).named("gun_mob_elite_spawn_egg", LegacyCreativeTabs.TACTICAL)
     internal val BLUEPRINT: BlueprintItem = BlueprintItem().named("blueprint", LegacyCreativeTabs.TACTICAL)
+    internal val BLUEPRINT_ALBUM: BlueprintAlbumItem = BlueprintAlbumItem().named("blueprint_album", LegacyCreativeTabs.TACTICAL)
     internal val BALLISTIC_VEST: BallisticVestItem = BallisticVestItem().named("ballistic_vest", LegacyCreativeTabs.TACTICAL)
     internal val TAB_ICON: TabIconItem = TabIconItem().apply {
         registryName = ResourceLocation(TACZLegacy.MOD_ID, "tab_icon")
@@ -96,6 +98,7 @@ internal object LegacyItems {
         GUN_MOB_EGG,
         GUN_MOB_ELITE_EGG,
         BLUEPRINT,
+        BLUEPRINT_ALBUM,
         BALLISTIC_VEST,
         TAB_ICON,
         GUN_SMITH_TABLE,
@@ -185,6 +188,27 @@ internal class BlueprintItem : Item() {
 
         private fun localized(key: String): String =
             if (I18n.canTranslate(key)) I18n.translateToLocal(key) else key
+    }
+}
+
+/**
+ * 制式档案册：常驻查看入口，右键向服务端请求收录集并打开图鉴屏。
+ * 图纸本身仍是掉落凭证，本物品不参与合成或兑换。
+ */
+internal class BlueprintAlbumItem : Item() {
+
+    init {
+        maxStackSize = 1
+    }
+
+    override fun onItemRightClick(worldIn: World, playerIn: EntityPlayer, handIn: EnumHand): ActionResult<ItemStack> {
+        TACZNetworkHandler.sendToServer(ClientMessageAlbumOpen())
+        return ActionResult.newResult(EnumActionResult.SUCCESS, playerIn.getHeldItem(handIn))
+    }
+
+    @SideOnly(Side.CLIENT)
+    override fun addInformation(stack: ItemStack, worldIn: World?, tooltip: MutableList<String>, flagIn: ITooltipFlag) {
+        tooltip += "${TextFormatting.GRAY}${TextFormatting.ITALIC}${I18n.translateToLocal("item.tacz.blueprint_album.lore")}"
     }
 }
 
