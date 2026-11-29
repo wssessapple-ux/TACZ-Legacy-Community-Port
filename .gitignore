@@ -33,3 +33,10 @@ run
 
 # released jars
 releases/
+
+# local audit / upstream reference snapshots (not shipped)
+.p0-audit/
+.upstream-ref/
+
+# local temporary preview artifact
+src/tab_icon_preview.png
