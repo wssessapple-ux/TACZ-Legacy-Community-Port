@@ -19,9 +19,11 @@ import com.tacz.legacy.client.input.LegacyKeyBindings
 import com.tacz.legacy.client.renderer.block.ChunkLoaderTileEntityRenderer
 import com.tacz.legacy.client.renderer.block.GunSmithTableTileEntityRenderer
 import com.tacz.legacy.client.renderer.bloom.TACZBloomBridge
+import com.tacz.legacy.client.animation.third.MobRecoilTracker
 import com.tacz.legacy.client.renderer.entity.RenderDrone
 import com.tacz.legacy.client.renderer.entity.RenderFpvDrone
 import com.tacz.legacy.client.renderer.entity.RenderGrenade
+import com.tacz.legacy.client.renderer.entity.RenderGunMob
 import com.tacz.legacy.client.renderer.entity.RenderKineticBullet
 import com.tacz.legacy.client.renderer.item.GrenadeItemRenderer
 import com.tacz.legacy.client.renderer.item.TACZAmmoItemRenderer
@@ -41,6 +43,7 @@ import com.tacz.legacy.common.inventory.ChunkLoaderContainer
 import com.tacz.legacy.common.inventory.GunSmithTableContainer
 import com.tacz.legacy.common.entity.EntityDrone
 import com.tacz.legacy.common.entity.EntityFpvDrone
+import com.tacz.legacy.common.entity.EntityGunMob
 import com.tacz.legacy.common.entity.EntityGrenade
 import com.tacz.legacy.common.entity.EntityKineticBullet
 import com.tacz.legacy.common.item.LegacyItems
@@ -74,6 +77,7 @@ internal class ClientProxy : CommonProxy() {
         MinecraftForge.EVENT_BUS.register(TACZCameraRecoilHandler::class.java)
         // 第三人称玩家动画驱动（PlayerAnimator 软依赖，没装库时整个钩子是空转）
         MinecraftForge.EVENT_BUS.register(PlayerAnimatorClientHooks::class.java)
+        MinecraftForge.EVENT_BUS.register(MobRecoilTracker)
         MinecraftForge.EVENT_BUS.register(FpvClientHandler)
         MinecraftForge.EVENT_BUS.register(FpvSelfRenderHandler)
     }
@@ -95,6 +99,10 @@ internal class ClientProxy : CommonProxy() {
         RenderingRegistry.registerEntityRenderingHandler(
             EntityGrenade::class.java,
             IRenderFactory { manager -> RenderGrenade(manager) },
+        )
+        RenderingRegistry.registerEntityRenderingHandler(
+            EntityGunMob::class.java,
+            IRenderFactory { manager -> RenderGunMob(manager) },
         )
     }
 

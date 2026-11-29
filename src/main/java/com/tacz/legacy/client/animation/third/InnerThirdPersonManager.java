@@ -13,6 +13,7 @@ import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
@@ -30,6 +31,17 @@ import net.minecraft.util.ResourceLocation;
  * 模型根跟随视线的旋转修正层已移植，持枪即开，静态姿势路径同样生效。
  */
 public final class InnerThirdPersonManager {
+
+    /** 开火瞬间手臂附加的上摆角（弧度），随后坐进度衰减。 */
+    private static final float ARM_RECOIL_KICK = 0.18F;
+    /** 开火瞬间躯干附加的后仰角（弧度）。 */
+    private static final float BODY_RECOIL_KICK = 0.06F;
+    /** 换弹时低头角（弧度）。 */
+    private static final float RELOAD_HEAD_PITCH = 0.35F;
+    /** 换弹时双臂前收角（弧度）。 */
+    private static final float RELOAD_ARM_X = -0.6F;
+    /** 换弹时双臂内收偏摆角（弧度）。 */
+    private static final float RELOAD_ARM_Z_IN = 0.35F;
 
     private InnerThirdPersonManager() {
     }
@@ -101,6 +113,25 @@ public final class InnerThirdPersonManager {
             animation.animateGunHold(entityIn, rightArm, leftArm, body, head);
         } else {
             animation.animateGunAim(entityIn, rightArm, leftArm, body, head, aimingProgress);
+        }
+
+        // 怪物（非玩家）局部姿势：换弹收枪优先，其次开火后坐脉冲；玩家走 PlayerAnimator 骨骼层，这里不动。
+        if (!(entityIn instanceof EntityPlayer)) {
+            if (MobRecoilTracker.INSTANCE.isReloading(entityIn.getEntityId())) {
+                // 换弹静态摆角：低头，双臂收向腰侧（纯静态，无 clip 过渡）。
+                head.rotateAngleX += RELOAD_HEAD_PITCH;
+                rightArm.rotateAngleX = RELOAD_ARM_X;
+                leftArm.rotateAngleX = RELOAD_ARM_X;
+                rightArm.rotateAngleZ = RELOAD_ARM_Z_IN;
+                leftArm.rotateAngleZ = -RELOAD_ARM_Z_IN;
+            } else {
+                float recoil = MobRecoilTracker.INSTANCE.recoilProgress(entityIn.getEntityId());
+                if (recoil > 0.0F) {
+                    rightArm.rotateAngleX -= ARM_RECOIL_KICK * recoil;
+                    leftArm.rotateAngleX -= ARM_RECOIL_KICK * recoil;
+                    body.rotateAngleX += BODY_RECOIL_KICK * recoil;
+                }
+            }
         }
 
         if (lookAligned) {

@@ -88,12 +88,20 @@ internal object LegacyEntities {
         .tracker(64, 1, false)
         .build()
 
+    internal val GUN_MOB: EntityEntry = EntityEntryBuilder.create<EntityGunMob>()
+        .entity(EntityGunMob::class.java)
+        .id(ResourceLocation(TACZLegacy.MOD_ID, "gun_mob"), 5)
+        .name("gun_mob")
+        .tracker(64, 3, true)
+        .build()
+
     internal fun registerAll(registry: IForgeRegistry<EntityEntry>): Unit {
         registry.register(BULLET)
         registry.register(TARGET_MINECART)
         registry.register(DRONE)
         registry.register(FPV_DRONE)
         registry.register(GRENADE)
+        registry.register(GUN_MOB)
     }
 }
 
