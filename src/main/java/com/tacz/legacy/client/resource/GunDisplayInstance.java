@@ -13,6 +13,7 @@ import com.tacz.legacy.client.model.BedrockAnimatedModel;
 import com.tacz.legacy.client.model.BedrockGunModel;
 import com.tacz.legacy.client.resource.gltf.GltfAnimationData;
 import com.tacz.legacy.client.resource.pojo.animation.bedrock.BedrockAnimationFile;
+import com.tacz.legacy.client.resource.pojo.display.gun.AdsFov;
 import com.tacz.legacy.client.resource.pojo.display.gun.DefaultAnimationType;
 import com.tacz.legacy.client.resource.pojo.display.gun.AmmoCountStyle;
 import com.tacz.legacy.client.resource.pojo.display.gun.GunDisplay;
@@ -52,6 +53,7 @@ public class GunDisplayInstance {
     private float ironZoom = 1.2f;
     private float zoomModelFov = 70f;
     private float modelFov = 70f;
+    private @Nullable AdsFov adsFov;
     private boolean showCrosshair = false;
     private AmmoCountStyle ammoCountStyle = AmmoCountStyle.NORMAL;
     private @Nullable LaserConfig laserConfig;
@@ -74,6 +76,7 @@ public class GunDisplayInstance {
             instance.ironZoom = Math.max(display.getIronZoom(), 1.0f);
             instance.zoomModelFov = Math.min(display.getZoomModelFov(), 70f);
             instance.modelFov = display.getModelFov();
+            instance.adsFov = display.getAdsFov();
             instance.showCrosshair = display.isShowCrosshair();
             instance.ammoCountStyle = display.getAmmoCountStyle();
             instance.playerAnimator3rdFixedHand = display.is3rdFixedHand();
@@ -299,6 +302,11 @@ public class GunDisplayInstance {
 
     public float getModelFov() {
         return modelFov;
+    }
+
+    @Nullable
+    public AdsFov getAdsFov() {
+        return adsFov;
     }
 
     public boolean isShowCrosshair() {

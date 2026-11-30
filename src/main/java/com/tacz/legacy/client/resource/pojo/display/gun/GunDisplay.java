@@ -228,6 +228,19 @@ public class GunDisplay {
         return adsPreset;
     }
 
+    /**
+     * ADS 预设回填：资源加载层把 preset 的 ads_path/ads_fov 合并进来。
+     * 内联配置优先——仅当本 display 对应字段为空时才用预设补缺。
+     */
+    public void applyPreset(@Nullable AdsPath presetPath, @Nullable AdsFov presetFov) {
+        if (this.adsPath == null && presetPath != null && presetPath.isValid()) {
+            this.adsPath = presetPath;
+        }
+        if (this.adsFov == null && presetFov != null) {
+            this.adsFov = presetFov;
+        }
+    }
+
     public boolean isShowCrosshair() {
         return showCrosshair;
     }

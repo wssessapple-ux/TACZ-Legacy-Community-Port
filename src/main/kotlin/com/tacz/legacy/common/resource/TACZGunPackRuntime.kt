@@ -414,6 +414,13 @@ internal data class TACZRuntimeSnapshot(
     val attachmentVariantDisplays: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
     /** 槽位适配器 display 定义：assets 下 display/slot_adapters 目录的 json。 */
     val slotAdapterDisplays: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
+    /** ADS 曲线预设：assets 下 ads_presets 目录的 json，被 gun display 的 ads_preset 引用。 */
+    val adsPresets: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
+    /**
+     * 1.20 原版粒子表达式定义（particle_definitions 目录）的 identifier 登记。
+     * 1.12.2 无对应表达式引擎，仅登记 + 计数告警，不解析、不渲染。
+     */
+    val particleDefinitions: List<ResourceLocation> = emptyList(),
     val issues: List<String>,
 ) {
     private val gunIdsByItemType: Map<String, List<ResourceLocation>> by lazy {
@@ -445,6 +452,8 @@ internal data class TACZRuntimeSnapshot(
             blockDisplays = emptyMap(),
             translations = emptyMap(),
             dataScripts = emptyMap(),
+            adsPresets = emptyMap(),
+            particleDefinitions = emptyList(),
             issues = emptyList(),
         )
     }
@@ -484,6 +493,13 @@ internal object TACZGunPackRuntimeRegistry {
         )
         if (loaded.issues.isNotEmpty()) {
             loaded.issues.forEach { issue -> TACZLegacy.logger.warn("[GunPackRuntime] {}", issue) }
+        }
+        if (loaded.particleDefinitions.isNotEmpty()) {
+            TACZLegacy.logger.warn(
+                "[GunPackRuntime] Skipped {} unsupported 1.20 particle definition(s) (expression engine not ported): {}",
+                loaded.particleDefinitions.size,
+                loaded.particleDefinitions.joinToString(", ") { it.toString() },
+            )
         }
         // modifier 接入守门：注册的 modifier 必须有审计条目，未生效项在此如实可见
         TACZModifierAudit.logAudit()
@@ -530,6 +546,12 @@ internal object TACZGunPackScanner {
         Pattern.compile("^assets/([a-z0-9_.-]+)/display/attachment_variants/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
     private val SLOT_ADAPTER_DISPLAY_PATTERN: Pattern =
         Pattern.compile("^assets/([a-z0-9_.-]+)/display/slot_adapters/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    /** ADS 曲线预设：assets/<ns>/ads_presets/<name>.json，被 gun display 的 ads_preset 引用。 */
+    private val ADS_PRESET_PATTERN: Pattern =
+        Pattern.compile("^assets/([a-z0-9_.-]+)/ads_presets/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    /** 1.20 粒子表达式定义：assets/<ns>/particle_definitions/<name>.particle.json，仅登记不渲染。 */
+    private val PARTICLE_DEFINITION_PATTERN: Pattern =
+        Pattern.compile("^assets/([a-z0-9_.-]+)/particle_definitions/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
 
     internal fun scan(packsRoot: File): TACZRuntimeSnapshot {
         if (!packsRoot.exists()) {
@@ -559,6 +581,8 @@ internal object TACZGunPackScanner {
         val rawSlotAdapterIndices = LinkedHashMap<ResourceLocation, TACZSlotAdapterIndexDefinition>()
         val rawAttachmentVariantDisplays = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
         val rawSlotAdapterDisplays = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
+        val rawAdsPresets = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
+        val rawParticleDefinitions = ArrayList<ResourceLocation>()
         val issues = mutableListOf<String>()
 
         val entries = packsRoot.listFiles()?.sortedBy { it.name.lowercase(Locale.ROOT) }.orEmpty()
@@ -589,6 +613,8 @@ internal object TACZGunPackScanner {
                 rawSlotAdapterIndices = rawSlotAdapterIndices,
                 rawAttachmentVariantDisplays = rawAttachmentVariantDisplays,
                 rawSlotAdapterDisplays = rawSlotAdapterDisplays,
+                rawAdsPresets = rawAdsPresets,
+                rawParticleDefinitions = rawParticleDefinitions,
                 issues = issues,
             )
         }
@@ -661,6 +687,8 @@ internal object TACZGunPackScanner {
             slotAdapterIndices = rawSlotAdapterIndices.toMap(),
             attachmentVariantDisplays = rawAttachmentVariantDisplays.toMap(),
             slotAdapterDisplays = rawSlotAdapterDisplays.toMap(),
+            adsPresets = rawAdsPresets.toMap(),
+            particleDefinitions = rawParticleDefinitions.toList(),
             translations = rawTranslations.mapValues { (_, values) -> values.toMap() },
             issues = issues.toList(),
         )
@@ -692,6 +720,8 @@ internal object TACZGunPackScanner {
         rawSlotAdapterIndices: MutableMap<ResourceLocation, TACZSlotAdapterIndexDefinition>,
         rawAttachmentVariantDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
         rawSlotAdapterDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
+        rawAdsPresets: MutableMap<ResourceLocation, TACZDisplayDefinition>,
+        rawParticleDefinitions: MutableList<ResourceLocation>,
         issues: MutableList<String>,
     ): Unit {
         if (!candidate.isDirectory && !(candidate.isFile && candidate.name.lowercase(Locale.ROOT).endsWith(".zip"))) {
@@ -727,6 +757,8 @@ internal object TACZGunPackScanner {
                         rawSlotAdapterIndices = rawSlotAdapterIndices,
                         rawAttachmentVariantDisplays = rawAttachmentVariantDisplays,
                         rawSlotAdapterDisplays = rawSlotAdapterDisplays,
+                        rawAdsPresets = rawAdsPresets,
+                        rawParticleDefinitions = rawParticleDefinitions,
                         issues = issues,
                     )
                 }
@@ -759,6 +791,8 @@ internal object TACZGunPackScanner {
                             rawSlotAdapterIndices = rawSlotAdapterIndices,
                             rawAttachmentVariantDisplays = rawAttachmentVariantDisplays,
                             rawSlotAdapterDisplays = rawSlotAdapterDisplays,
+                            rawAdsPresets = rawAdsPresets,
+                            rawParticleDefinitions = rawParticleDefinitions,
                             issues = issues,
                         )
                     }
@@ -797,6 +831,8 @@ internal object TACZGunPackScanner {
         rawSlotAdapterIndices: MutableMap<ResourceLocation, TACZSlotAdapterIndexDefinition>,
         rawAttachmentVariantDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
         rawSlotAdapterDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
+        rawAdsPresets: MutableMap<ResourceLocation, TACZDisplayDefinition>,
+        rawParticleDefinitions: MutableList<ResourceLocation>,
         issues: MutableList<String>,
     ): Unit {
         val packMetaText = source.readText("gunpack.meta.json") ?: return
@@ -946,6 +982,21 @@ internal object TACZGunPackScanner {
                     SLOT_ADAPTER_DISPLAY_PATTERN.matcher(entryName).matches() -> {
                         val id = resourceIdFrom(entryName, SLOT_ADAPTER_DISPLAY_PATTERN)
                         rawSlotAdapterDisplays[id] = TACZDisplayDefinition(id, TACZJson.parseObject(requireNotNull(source.readText(entryName))))
+                    }
+                    ADS_PRESET_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, ADS_PRESET_PATTERN)
+                        rawAdsPresets[id] = TACZDisplayDefinition(id, TACZJson.parseObject(requireNotNull(source.readText(entryName))))
+                    }
+                    PARTICLE_DEFINITION_PATTERN.matcher(entryName).matches() -> {
+                        val fileId = resourceIdFrom(entryName, PARTICLE_DEFINITION_PATTERN)
+                        val root = TACZJson.parseObject(requireNotNull(source.readText(entryName)))
+                        val identifier = root.getAsJsonObject("particle_effect")
+                            ?.getAsJsonObject("description")
+                            ?.get("identifier")?.takeIf { !it.isJsonNull }?.asString
+                            ?.takeIf { it.isNotBlank() }
+                        val particleId = identifier
+                            ?.let { runCatching { ResourceLocation(it) }.getOrNull() } ?: fileId
+                        rawParticleDefinitions += particleId
                     }
                 }
             } catch (throwable: Throwable) {

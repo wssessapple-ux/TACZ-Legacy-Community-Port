@@ -8,8 +8,10 @@ import com.tacz.legacy.api.item.attachment.AttachmentType;
 import com.tacz.legacy.client.resource.GunDisplayInstance;
 import com.tacz.legacy.client.resource.TACZClientAssetManager;
 import com.tacz.legacy.client.resource.index.ClientAttachmentIndex;
+import com.tacz.legacy.client.resource.pojo.display.gun.AdsCurve;
 import com.tacz.legacy.common.resource.TACZGunPackPresentation;
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry;
+import com.tacz.legacy.util.math.Easing;
 import com.tacz.legacy.util.math.MathUtil;
 import com.tacz.legacy.util.math.SecondOrderDynamics;
 import net.minecraft.client.Minecraft;
@@ -56,15 +58,37 @@ public final class FirstPersonFovHooks {
         return lastItemModelFov;
     }
 
-    public static float computeMagnifiedWorldFov(float originalFov, float zoom, float aimingProgress) {
+    public static float computeMagnifiedWorldFov(float originalFov, float zoom, float aimingProgress, @Nullable AdsCurve worldCurve) {
         float clampedZoom = Math.max(1.0f, zoom);
         float clampedProgress = MathHelper.clamp(aimingProgress, 0.0f, 1.0f);
-        return (float) MathUtil.magnificationToFov(1.0f + (clampedZoom - 1.0f) * clampedProgress, originalFov);
+        float fovProgress = resolveFovProgress(clampedProgress, worldCurve);
+        return (float) MathUtil.magnificationToFov(1.0f + (clampedZoom - 1.0f) * fovProgress, originalFov);
     }
 
-    public static float blendItemModelFov(float originalFov, float modifiedFov, float aimingProgress) {
+    public static float blendItemModelFov(float modelFov, float modifiedFov, float aimingProgress, @Nullable AdsCurve modelCurve) {
         float clampedProgress = MathHelper.clamp(aimingProgress, 0.0f, 1.0f);
-        return originalFov + (modifiedFov - originalFov) * clampedProgress;
+        float fovProgress = resolveFovProgress(clampedProgress, modelCurve);
+        return modelFov + (modifiedFov - modelFov) * fovProgress;
+    }
+
+    /**
+     * 无曲线时上游默认 easeInExpo（fov 进度快速前冲，放大镜先到）；有曲线按曲线窗口求值。
+     */
+    private static float resolveFovProgress(float clampedProgress, @Nullable AdsCurve curve) {
+        if (curve == null) {
+            return (float) Easing.easeInExpo(clampedProgress);
+        }
+        return curve.evaluate(clampedProgress);
+    }
+
+    /**
+     * 摄像机动画轨随开镜按 1 - progress + progress/√zoom 缩小——高倍镜完全 ADS 时约 0.5，
+     * 避免放大画面里摄像机晃动幅度不变造成的过强体感。
+     */
+    public static float cameraAnimationMultiplier(float aimingProgress, float zoom) {
+        float progress = Float.isFinite(aimingProgress) ? MathHelper.clamp(aimingProgress, 0.0f, 1.0f) : 0.0f;
+        float safeZoom = Float.isFinite(zoom) ? Math.max(1.0f, zoom) : 1.0f;
+        return 1.0f - progress + progress / (float) Math.sqrt(safeZoom);
     }
 
     public static float resolveItemModelFovTarget(@Nullable float[] viewsFov, int zoomNumber, @Nullable Float zoomModelFov, float originalFov) {
@@ -89,7 +113,13 @@ public final class FirstPersonFovHooks {
         }
         float zoom = iGun.getAimingZoom(stack);
         float aimingProgress = resolveAimingProgress(living);
-        return WORLD_FOV_DYNAMICS.update(computeMagnifiedWorldFov(originalFov, zoom, aimingProgress));
+        GunDisplayInstance displayInstance = resolveGunDisplayInstance(iGun, stack);
+        AdsCurve worldCurve = displayInstance == null || displayInstance.getAdsFov() == null
+                ? null : displayInstance.getAdsFov().getWorld();
+        float targetFov = computeMagnifiedWorldFov(originalFov, zoom, aimingProgress, worldCurve);
+        // curve==null（无配置）沿用平滑器；curve.isSmooth()=false 时用原始目标值。
+        float smoothedFov = WORLD_FOV_DYNAMICS.update(targetFov);
+        return worldCurve == null || worldCurve.isSmooth() ? smoothedFov : targetFov;
     }
 
     private static float applyGunModelFovModifying(float originalFov) {
@@ -102,9 +132,26 @@ public final class FirstPersonFovHooks {
         if (iGun == null) {
             return ITEM_MODEL_FOV_DYNAMICS.update(originalFov);
         }
+        GunDisplayInstance displayInstance = resolveGunDisplayInstance(iGun, stack);
+        // 枪械常驻状态使用 display 的 model_fov（缺省 70，最小化回退原 fov）。
+        float modelFov = displayInstance != null && displayInstance.getModelFov() > 0.0f
+                ? displayInstance.getModelFov() : originalFov;
         float modifiedFov = resolveGunItemModelFovTarget(iGun, stack, originalFov);
         float aimingProgress = resolveAimingProgress(living);
-        return ITEM_MODEL_FOV_DYNAMICS.update(blendItemModelFov(originalFov, modifiedFov, aimingProgress));
+        AdsCurve modelCurve = displayInstance == null || displayInstance.getAdsFov() == null
+                ? null : displayInstance.getAdsFov().getModel();
+        float targetFov = blendItemModelFov(modelFov, modifiedFov, aimingProgress, modelCurve);
+        float smoothedFov = ITEM_MODEL_FOV_DYNAMICS.update(targetFov);
+        return modelCurve == null || modelCurve.isSmooth() ? smoothedFov : targetFov;
+    }
+
+    @Nullable
+    private static GunDisplayInstance resolveGunDisplayInstance(IGun iGun, ItemStack stack) {
+        ResourceLocation displayId = TACZGunPackPresentation.INSTANCE.resolveGunDisplayId(
+                TACZGunPackRuntimeRegistry.currentSnapshotForJava(),
+                iGun.getGunId(stack)
+        );
+        return displayId == null ? null : TACZClientAssetManager.INSTANCE.getGunDisplayInstance(displayId);
     }
 
     private static float resolveGunItemModelFovTarget(IGun iGun, ItemStack stack, float originalFov) {
@@ -127,11 +174,7 @@ public final class FirstPersonFovHooks {
             }
         }
 
-        ResourceLocation displayId = TACZGunPackPresentation.INSTANCE.resolveGunDisplayId(
-                TACZGunPackRuntimeRegistry.currentSnapshotForJava(),
-                iGun.getGunId(stack)
-        );
-        GunDisplayInstance displayInstance = displayId == null ? null : TACZClientAssetManager.INSTANCE.getGunDisplayInstance(displayId);
+        GunDisplayInstance displayInstance = resolveGunDisplayInstance(iGun, stack);
         Float zoomModelFov = displayInstance == null ? null : displayInstance.getZoomModelFov();
         return resolveItemModelFovTarget(null, 0, zoomModelFov, originalFov);
     }

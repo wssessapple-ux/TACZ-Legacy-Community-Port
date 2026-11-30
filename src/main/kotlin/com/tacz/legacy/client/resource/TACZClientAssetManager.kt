@@ -29,6 +29,8 @@ import com.tacz.legacy.client.resource.pojo.animation.bedrock.SoundEffectKeyfram
 import com.tacz.legacy.client.resource.pojo.display.ammo.AmmoDisplay
 import com.tacz.legacy.client.resource.pojo.display.attachment.AttachmentDisplay
 import com.tacz.legacy.client.resource.pojo.display.block.BlockDisplay
+import com.tacz.legacy.client.resource.pojo.display.gun.AdsFov
+import com.tacz.legacy.client.resource.pojo.display.gun.AdsPath
 import com.tacz.legacy.client.resource.pojo.display.gun.DefaultAnimationType
 import com.tacz.legacy.client.resource.pojo.display.gun.GunDisplay
 import com.tacz.legacy.client.resource.pojo.model.BedrockModelPOJO
@@ -306,7 +308,7 @@ internal object TACZClientAssetManager {
     fun reload(snapshot: TACZRuntimeSnapshot) {
         clear()
         packSources.addAll(snapshot.packs.values.map { it.sourceFile })
-        parseGunDisplayDefinitions(snapshot.gunDisplays)
+        parseGunDisplayDefinitions(snapshot.gunDisplays, snapshot.adsPresets)
         parseAmmoDisplayDefinitions(snapshot.ammoDisplays)
         parseAttachmentDisplayDefinitions(snapshot.attachmentDisplays)
         parseBlockDisplayDefinitions(snapshot.blockDisplays)
@@ -513,10 +515,15 @@ internal object TACZClientAssetManager {
             .add(TACZAudioReference(sourceType = sourceType, ownerId = ownerId, key = key))
     }
 
-    private fun parseGunDisplayDefinitions(rawDisplays: Map<ResourceLocation, TACZDisplayDefinition>) {
+    private fun parseGunDisplayDefinitions(
+        rawDisplays: Map<ResourceLocation, TACZDisplayDefinition>,
+        rawAdsPresets: Map<ResourceLocation, TACZDisplayDefinition>,
+    ) {
         for ((id, def) in rawDisplays) {
             try {
                 val display = DISPLAY_GSON.fromJson(def.raw, GunDisplay::class.java)
+                // ads_preset 引用合并：内联 ads_path/ads_fov 优先，preset 只补缺。
+                applyAdsPreset(display, id, rawAdsPresets)
                 display.init()
                 gunDisplays[id] = display
                 display.sounds?.forEach { (soundKey, soundId) ->
@@ -526,6 +533,30 @@ internal object TACZClientAssetManager {
             } catch (e: Exception) {
                 TACZLegacy.logger.warn(MARKER, "Failed to parse gun display: {}", id, e)
             }
+        }
+    }
+
+    /**
+     * 合并 display 引用的 ADS 预设：preset JSON 结构 { "ads_path": {...}, "ads_fov": {...} }。
+     * 内联配置优先（applyPreset 只补 null 字段）；preset 缺失/坏 JSON 只记 warn 不失败。
+     */
+    private fun applyAdsPreset(
+        display: GunDisplay,
+        displayId: ResourceLocation,
+        rawAdsPresets: Map<ResourceLocation, TACZDisplayDefinition>,
+    ) {
+        val presetId = display.getAdsPreset() ?: return
+        val presetDef = rawAdsPresets[presetId]
+        if (presetDef == null) {
+            TACZLegacy.logger.warn(MARKER, "Gun display {} references ads preset {} but no such preset was scanned.", displayId, presetId)
+            return
+        }
+        try {
+            val presetPath = presetDef.raw.getAsJsonObject("ads_path")?.let { DISPLAY_GSON.fromJson(it, AdsPath::class.java) }
+            val presetFov = presetDef.raw.getAsJsonObject("ads_fov")?.let { DISPLAY_GSON.fromJson(it, AdsFov::class.java) }
+            display.applyPreset(presetPath, presetFov)
+        } catch (e: Exception) {
+            TACZLegacy.logger.warn(MARKER, "Gun display {} ads preset {} is malformed ({}); preset ignored.", displayId, presetId, e.message)
         }
     }
 
