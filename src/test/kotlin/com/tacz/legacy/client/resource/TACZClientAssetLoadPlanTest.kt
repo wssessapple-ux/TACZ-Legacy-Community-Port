@@ -3,6 +3,7 @@ package com.tacz.legacy.client.resource
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializer
 import com.tacz.legacy.client.resource.pojo.display.ammo.AmmoDisplay
+import com.tacz.legacy.client.resource.pojo.display.attachment.AttachmentDisplay
 import com.tacz.legacy.client.resource.pojo.display.gun.GunDisplay
 import net.minecraft.util.ResourceLocation
 import org.junit.Assert.assertTrue
@@ -114,4 +115,47 @@ class TACZClientAssetLoadPlanTest {
 
     private fun parseAmmoDisplay(json: String): AmmoDisplay =
         displayGson.fromJson(json, AmmoDisplay::class.java).also { it.init() }
+
+    @Test
+    fun `variant and slot adapter models and textures are included in asset load plan`() {
+        val variant = parseAttachmentDisplay(
+            """
+            {
+              "model": "tacz:variant/variant_model",
+              "texture": "tacz:variant/uv/variant",
+              "mode": "overlay",
+              "mount_offset": [0.0, 1.0, 0.0]
+            }
+            """.trimIndent(),
+        )
+        val adapter = parseAttachmentDisplay(
+            """
+            {
+              "model": "tacz:adapter/adapter_model",
+              "texture": "tacz:adapter/uv/adapter"
+            }
+            """.trimIndent(),
+        )
+
+        val loadPlan = TACZClientAssetManager.buildAssetLoadPlan(
+            gunDisplays = emptyList(),
+            ammoDisplays = emptyList(),
+            attachmentDisplays = emptyList(),
+            blockDisplays = emptyList(),
+            variantDisplays = listOf(variant),
+            slotAdapterDisplays = listOf(adapter),
+        )
+
+        assertTrue("variant model should be queued for loading",
+            loadPlan.models.contains(ResourceLocation("tacz", "variant/variant_model")))
+        assertTrue("variant texture should be queued for loading",
+            loadPlan.textures.contains(ResourceLocation("tacz", "textures/variant/uv/variant.png")))
+        assertTrue("adapter model should be queued for loading",
+            loadPlan.models.contains(ResourceLocation("tacz", "adapter/adapter_model")))
+        assertTrue("adapter texture should be queued for loading",
+            loadPlan.textures.contains(ResourceLocation("tacz", "textures/adapter/uv/adapter.png")))
+    }
+
+    private fun parseAttachmentDisplay(json: String): AttachmentDisplay =
+        displayGson.fromJson(json, AttachmentDisplay::class.java).also { it.init() }
 }

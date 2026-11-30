@@ -181,4 +181,49 @@ class AttachmentDisplayParsingTest {
         assertEquals(3.5f, display.laserConfig!!.lengthThird, 0.0001f)
         assertEquals(0.02f, display.laserConfig!!.widthThird, 0.0001f)
     }
+
+    @Test
+    fun `parse attachment display with variant mode mount offset and scope lens`() {
+        val json = """
+        {
+          "model": "tacz:attachment/model/scope_geo",
+          "texture": "tacz:attachment/uv/scope",
+          "mode": "overlay",
+          "mount_offset": [0.5, -1.0, 0.25],
+          "scope_lens": {
+            "tint": "#70AEE8",
+            "tint_strength": 0.3,
+            "vision_mode": "THERMAL_WHITE_HOT"
+          }
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, AttachmentDisplay::class.java)
+        display.init()
+
+        assertEquals("overlay", display.variantMode)
+        assertArrayEquals(floatArrayOf(0.5f, -1.0f, 0.25f), display.mountOffset, 0.001f)
+        assertNotNull(display.scopeLens)
+        assertEquals("#70AEE8", display.scopeLens!!.tint)
+        assertEquals(0.3f, display.scopeLens!!.tintStrength, 0.001f)
+        assertEquals(ScopeVisionMode.THERMAL_WHITE_HOT, display.scopeLens!!.visionMode)
+    }
+
+    @Test
+    fun `variant mount offset and lens defaults stay compatible when absent`() {
+        val json = """
+        {
+          "model": "tacz:attachment/model/scope_geo",
+          "texture": "tacz:attachment/uv/scope"
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, AttachmentDisplay::class.java)
+        display.init()
+
+        assertEquals("replace", display.variantMode)
+        assertNull(display.mountOffset)
+        assertNotNull(display.scopeLens)
+        assertEquals(ScopeVisionMode.NORMAL, display.scopeLens!!.visionMode)
+    }
 }
