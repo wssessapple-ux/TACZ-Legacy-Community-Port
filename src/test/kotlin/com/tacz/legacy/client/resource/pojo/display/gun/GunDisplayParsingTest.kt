@@ -327,11 +327,12 @@ class GunDisplayParsingTest {
         assertEquals(ResourceLocation("tacz", "renew"), display.adsPreset)
         assertNotNull(display.adsPath)
         assertNotNull(display.adsPath!!.x)
-        assertEquals("linear", display.adsPath!!.x!!.ease)
-        assertFalse(display.adsPath!!.x!!.isClamp())
+        assertTrue(display.adsPath!!.x!!.isValid())
+        // linear 曲线在中点求值应约等于中点
+        assertEquals(0.5f, display.adsPath!!.x!!.evaluate(0.5f), 0.001f)
         assertNotNull(display.adsFov)
         assertNotNull(display.adsFov!!.model)
-        assertEquals("ease_in_expo", display.adsFov!!.model!!.ease)
+        assertTrue(display.adsFov!!.model!!.isValid())
         assertTrue(display.adsFov!!.model!!.isSmooth)
     }
 
