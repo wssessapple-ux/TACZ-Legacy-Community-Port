@@ -2,6 +2,7 @@ package com.tacz.legacy.common.resource
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
 import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -227,6 +228,119 @@ internal data class TACZLoadedBlock(
     val data: TACZBlockDataDefinition,
 )
 
+/**
+ * 兼容层 ③ C13：`tacz_loot_injectors/<id>.json`。
+ *
+ * 对齐上游 `LootTableInjection`：`{ "loot_table"|"loot_tables": [...], "pools": [...] }`。
+ * 1.12.2 侧在 `LootTableLoadEvent` 里把 pools 追加到目标战利品表。
+ */
+internal data class TACZLootInjectionDefinition(
+    val id: ResourceLocation,
+    val lootTables: List<ResourceLocation>,
+    val pools: JsonArray,
+)
+
+/**
+ * B5 遗留 / B4：`tacz_loot_injectors/<id>.json` 的归一化结果。
+ *
+ * [lootTables] 只包含能解析的表名；[pools] 为 null 表示注入器在归一化阶段被拒绝。
+ * [issues] 由调用方并入全局 issue 列表，纯函数可直接单测而不需要 Minecraft 世界。
+ */
+internal data class TACZLootInjectionNormalization(
+    val lootTables: List<ResourceLocation>,
+    val pools: JsonArray?,
+    val issues: List<String>,
+)
+
+/**
+ * B5 遗留 / B4：把 loot 注入文件归一化成「目标表 + pools + 诊断」。
+ *
+ * `loot_tables` 数组优先于 `loot_table` 单值；省略命名空间时使用 `minecraft`。
+ * 1.12.2 无法在生成战利品时对整个注入器求值，非空外层条件会拒绝整个注入器。
+ * 纯函数：只读入参，不访问 Minecraft 世界/注册表，便于单测。
+ */
+internal fun normalizeLootInjection(
+    id: ResourceLocation,
+    jsonObject: JsonObject,
+): TACZLootInjectionNormalization {
+    val conditions = jsonObject.get("conditions")
+    if (conditions != null && (!conditions.isJsonArray || conditions.asJsonArray.size() != 0)) {
+        val reason = if (conditions.isJsonArray) {
+            "non-empty top-level 'conditions' are unsupported on Forge 1.12.2"
+        } else {
+            "top-level 'conditions' must be a JSON array"
+        }
+        return TACZLootInjectionNormalization(
+            lootTables = emptyList(),
+            pools = null,
+            issues = listOf("Loot injection $id: $reason; skipped."),
+        )
+    }
+
+    val issues = mutableListOf<String>()
+    val poolsElement = jsonObject.get("pools")
+    val pools = poolsElement?.takeIf { it.isJsonArray }?.asJsonArray
+    if (poolsElement == null || poolsElement.isJsonNull) {
+        issues += "Loot injection $id must define 'pools' as a JSON array; skipped."
+    } else if (pools == null) {
+        issues += "Loot injection $id: 'pools'=$poolsElement is not a JSON array; skipped."
+    }
+
+    // DATA-14：上游用 List.copyOf 保留重复项，这里也保留（同表重复注入 = pools 追加多次）。
+    val tables = ArrayList<ResourceLocation>()
+    fun addTable(raw: String?, field: String) {
+        if (raw.isNullOrBlank()) {
+            issues += "Loot injection $id: '$field' contains a blank loot table id; ignored."
+            return
+        }
+        // 1.20 ResourceLocation(String) 对省略命名空间的写法补 minecraft；":foo" 这类空命名空间仍非法。
+        val normalized = if (raw.contains(':')) raw else "minecraft:$raw"
+        val namespace = normalized.substringBefore(':', "")
+        if (namespace.isBlank()) {
+            issues += "Loot injection $id: '$field' loot table '$raw' has an empty namespace; ignored."
+            return
+        }
+        if (normalized.substringAfter(':', "").isBlank()) {
+            issues += "Loot injection $id: '$field' has invalid loot table '$raw' (empty path); ignored."
+            return
+        }
+        val parsed = runCatching { ResourceLocation(normalized) }.getOrNull()
+        if (parsed == null) {
+            issues += "Loot injection $id: '$field' has invalid loot table '$raw'; ignored."
+        } else {
+            tables += parsed
+        }
+    }
+
+    val tablesElement = jsonObject.get("loot_tables")
+    val singleElement = jsonObject.get("loot_table")
+    when {
+        tablesElement != null && !tablesElement.isJsonNull -> when {
+            // DATA-14：对齐上游 GsonHelper.getAsJsonArray——loot_tables 必须是数组，单字符串不兼容。
+            tablesElement.isJsonArray -> tablesElement.asJsonArray.forEachIndexed { index, element ->
+                if (element.isJsonPrimitive && element.asJsonPrimitive.isString) {
+                    addTable(element.asString, "loot_tables[$index]")
+                } else {
+                    issues += "Loot injection $id: 'loot_tables[$index]'=$element is not a string; ignored."
+                }
+            }
+            else -> issues += "Loot injection $id: 'loot_tables'=$tablesElement must be a JSON array; ignored."
+        }
+        // else-if：只要写了 loot_tables（哪怕内容非法），就完全忽略 loot_table
+        singleElement != null && !singleElement.isJsonNull -> {
+            if (singleElement.isJsonPrimitive && singleElement.asJsonPrimitive.isString) {
+                addTable(singleElement.asString, "loot_table")
+            } else {
+                issues += "Loot injection $id: 'loot_table'=$singleElement is not a string; ignored."
+            }
+        }
+    }
+    if (tables.isEmpty()) {
+        issues += "Loot injection $id must define 'loot_table' or 'loot_tables'; skipped."
+    }
+    return TACZLootInjectionNormalization(lootTables = tables.toList(), pools = pools, issues = issues.toList())
+}
+
 internal data class TACZRuntimeSnapshot(
     val packs: Map<String, TACZLoadedPack>,
     val packInfos: Map<String, TACZPackInfo>,
@@ -244,6 +358,8 @@ internal data class TACZRuntimeSnapshot(
     val blockDisplays: Map<ResourceLocation, TACZDisplayDefinition>,
     val translations: Map<String, Map<String, String>>,
     val dataScripts: Map<ResourceLocation, String>,
+    /** 兼容层 ③ C13：枪包战利品注入（在 LootTableLoadEvent 里按目标表追加 pools）。 */
+    val lootInjections: List<TACZLootInjectionDefinition> = emptyList(),
     val issues: List<String>,
 ) {
     private val gunIdsByItemType: Map<String, List<ResourceLocation>> by lazy {
@@ -347,6 +463,9 @@ internal object TACZGunPackScanner {
     private val BLOCK_DISPLAY_PATTERN: Pattern = Pattern.compile("^assets/([a-z0-9_.-]+)/display/blocks/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
     private val LANG_PATTERN: Pattern = Pattern.compile("^assets/([a-z0-9_.-]+)/lang/([\\w-]+)\\.(json|lang)$", Pattern.CASE_INSENSITIVE)
     private val DATA_SCRIPT_PATTERN: Pattern = Pattern.compile("^data/([a-z0-9_.-]+)/scripts/([\\w/.-]+)\\.lua$", Pattern.CASE_INSENSITIVE)
+    // 兼容层 ③ C13：1.20 枪包的战利品注入目录（上游 FileToIdConverter.json("tacz_loot_injectors")）
+    private val LOOT_INJECTOR_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/tacz_loot_injectors/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
 
     internal fun scan(packsRoot: File): TACZRuntimeSnapshot {
         if (!packsRoot.exists()) {
@@ -371,6 +490,7 @@ internal object TACZGunPackScanner {
         val rawBlockDisplays = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
         val rawTranslations = LinkedHashMap<String, LinkedHashMap<String, String>>()
         val rawDataScripts = LinkedHashMap<ResourceLocation, String>()
+        val rawLootInjections = ArrayList<TACZLootInjectionDefinition>()
         val issues = mutableListOf<String>()
 
         val entries = packsRoot.listFiles()?.sortedBy { it.name.lowercase(Locale.ROOT) }.orEmpty()
@@ -396,6 +516,7 @@ internal object TACZGunPackScanner {
                 rawBlockDisplays = rawBlockDisplays,
                 rawTranslations = rawTranslations,
                 rawDataScripts = rawDataScripts,
+                rawLootInjections = rawLootInjections,
                 issues = issues,
             )
         }
@@ -463,6 +584,7 @@ internal object TACZGunPackScanner {
             attachmentDisplays = rawAttachmentDisplays.toMap(),
             blockDisplays = rawBlockDisplays.toMap(),
             dataScripts = rawDataScripts.toMap(),
+            lootInjections = rawLootInjections.toList(),
             translations = rawTranslations.mapValues { (_, values) -> values.toMap() },
             issues = issues.toList(),
         )
@@ -489,6 +611,7 @@ internal object TACZGunPackScanner {
         rawBlockDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
         rawTranslations: MutableMap<String, LinkedHashMap<String, String>>,
         rawDataScripts: MutableMap<ResourceLocation, String>,
+        rawLootInjections: MutableList<TACZLootInjectionDefinition>,
         issues: MutableList<String>,
     ): Unit {
         if (!candidate.isDirectory && !(candidate.isFile && candidate.name.lowercase(Locale.ROOT).endsWith(".zip"))) {
@@ -519,6 +642,7 @@ internal object TACZGunPackScanner {
                         rawBlockDisplays = rawBlockDisplays,
                         rawTranslations = rawTranslations,
                         rawDataScripts = rawDataScripts,
+                        rawLootInjections = rawLootInjections,
                         issues = issues,
                     )
                 }
@@ -546,6 +670,7 @@ internal object TACZGunPackScanner {
                             rawBlockDisplays = rawBlockDisplays,
                             rawTranslations = rawTranslations,
                             rawDataScripts = rawDataScripts,
+                            rawLootInjections = rawLootInjections,
                             issues = issues,
                         )
                     }
@@ -579,6 +704,7 @@ internal object TACZGunPackScanner {
         rawBlockDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
         rawTranslations: MutableMap<String, LinkedHashMap<String, String>>,
         rawDataScripts: MutableMap<ResourceLocation, String>,
+        rawLootInjections: MutableList<TACZLootInjectionDefinition>,
         issues: MutableList<String>,
     ): Unit {
         val packMetaText = source.readText("gunpack.meta.json") ?: return
@@ -700,6 +826,17 @@ internal object TACZGunPackScanner {
                             rawDataScripts[id] = scriptSource
                         }
                     }
+                    LOOT_INJECTOR_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, LOOT_INJECTOR_PATTERN)
+                        val parsed = parseLootInjection(
+                            id,
+                            TACZJson.parseObject(requireNotNull(source.readText(entryName))),
+                            issues,
+                        )
+                        if (parsed != null) {
+                            rawLootInjections += parsed
+                        }
+                    }
                 }
             } catch (throwable: Throwable) {
                 issues += "Failed to parse ${candidate.name}:$entryName (${throwable.message})"
@@ -707,6 +844,29 @@ internal object TACZGunPackScanner {
         }
 
         rawPacks[candidate.name] = TACZLoadedPack(meta = meta, sourceFile = candidate, infoByNamespace = packInfoByNamespace)
+    }
+
+    /**
+     * 兼容层 ③ C13：解析 `tacz_loot_injectors/<id>.json`。
+     *
+     * 上游结构（`LootTableInjection`）：必须提供 `loot_table` 或 `loot_tables`，以及 `pools`。
+     * 这里只做结构校验与索引；`LootPool` 的反序列化放到 [com.tacz.legacy.common.event.LootInjectionHandler]，
+     * 因为需要 `LootTableManager` 的 Gson 上下文（含 LootEntry/LootFunction 的 type 适配器）。
+     */
+    private fun parseLootInjection(
+        id: ResourceLocation,
+        jsonObject: JsonObject,
+        issues: MutableList<String>,
+    ): TACZLootInjectionDefinition? {
+        // 归一化逻辑抽到顶层纯函数 normalizeLootInjection，便于直接单测；
+        // 这里只负责把结果转成快照条目并合并 issue。
+        val normalized = normalizeLootInjection(id, jsonObject)
+        issues += normalized.issues
+        val pools = normalized.pools ?: return null
+        if (normalized.lootTables.isEmpty()) {
+            return null
+        }
+        return TACZLootInjectionDefinition(id = id, lootTables = normalized.lootTables, pools = pools)
     }
 
     private fun parseGunData(jsonObject: JsonObject): TACZGunDataDefinition = TACZGunDataDefinition(

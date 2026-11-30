@@ -6,6 +6,7 @@ import com.tacz.legacy.common.event.ChunkLoaderTicketCallback
 import com.tacz.legacy.common.event.ChunkUnloadHandler
 import com.tacz.legacy.common.event.FpvPilotGuardHandler
 import com.tacz.legacy.common.event.LegacyMissingMappingHandler
+import com.tacz.legacy.common.event.LootInjectionHandler
 import com.tacz.legacy.common.event.PreventGunLeftClickHandler
 import com.tacz.legacy.common.foundation.FocusedSmokeRuntime
 import com.tacz.legacy.common.gui.LegacyGuiHandler
@@ -33,6 +34,7 @@ internal open class CommonProxy {
         MinecraftForge.EVENT_BUS.register(ShooterTickHandler)
         MinecraftForge.EVENT_BUS.register(FocusedSmokeRuntime)
         MinecraftForge.EVENT_BUS.register(ChunkUnloadHandler)
+        MinecraftForge.EVENT_BUS.register(LootInjectionHandler)
     }
 
     internal open fun preInit(): Unit {
