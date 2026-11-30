@@ -341,6 +341,52 @@ internal fun normalizeLootInjection(
     return TACZLootInjectionNormalization(lootTables = tables.toList(), pools = pools, issues = issues.toList())
 }
 
+/**
+ * 配件变体索引定义（上游 AttachmentVariantIndexPOJO）。
+ * index/attachment_variants 域：变体 = 同一附件的可选外观/配置形态。
+ */
+internal data class TACZAttachmentVariantIndexDefinition(
+    @SerializedName("name")
+    val name: String = "",
+    @SerializedName("tooltip")
+    val tooltip: String? = null,
+    @SerializedName("display")
+    val display: ResourceLocation? = null,
+    @SerializedName("data")
+    val data: ResourceLocation? = null,
+    /** 明确目标附件 id 列表 */
+    @SerializedName("targets")
+    val targets: List<ResourceLocation> = emptyList(),
+    /** 目标 tacz_tags 文件 id 列表（展开到标签内全部附件） */
+    @SerializedName("target_tags")
+    val targetTags: List<ResourceLocation> = emptyList(),
+    @SerializedName("sort")
+    val sort: Int = 0,
+)
+
+/**
+ * 槽位适配器索引定义（上游 SlotAdapterIndexPOJO）。
+ * index/slot_adapters 域：独立增高座等"附件上的附件"挂载形态。
+ */
+internal data class TACZSlotAdapterIndexDefinition(
+    @SerializedName("name")
+    val name: String = "",
+    @SerializedName("tooltip")
+    val tooltip: String? = null,
+    @SerializedName("display")
+    val display: ResourceLocation? = null,
+    @SerializedName("data")
+    val data: ResourceLocation? = null,
+    /** 适配的附件槽位类型 */
+    @SerializedName("slot")
+    val slot: String = "",
+    /** 允许安装到该适配器上的附件 id（通配 * = 全部） */
+    @SerializedName("allowed_attachments")
+    val allowedAttachments: List<String> = emptyList(),
+    @SerializedName("sort")
+    val sort: Int = 0,
+)
+
 internal data class TACZRuntimeSnapshot(
     val packs: Map<String, TACZLoadedPack>,
     val packInfos: Map<String, TACZPackInfo>,
@@ -360,6 +406,10 @@ internal data class TACZRuntimeSnapshot(
     val dataScripts: Map<ResourceLocation, String>,
     /** 兼容层 ③ C13：枪包战利品注入（在 LootTableLoadEvent 里按目标表追加 pools）。 */
     val lootInjections: List<TACZLootInjectionDefinition> = emptyList(),
+    /** 兼容层 ③：配件变体索引（同一附件的可选外观/配置形态的适用关系）。 */
+    val attachmentVariantIndices: Map<ResourceLocation, TACZAttachmentVariantIndexDefinition> = emptyMap(),
+    /** 兼容层 ③：槽位适配器索引（附件上的附件挂载形态的槽位与允许清单）。 */
+    val slotAdapterIndices: Map<ResourceLocation, TACZSlotAdapterIndexDefinition> = emptyMap(),
     val issues: List<String>,
 ) {
     private val gunIdsByItemType: Map<String, List<ResourceLocation>> by lazy {
@@ -466,6 +516,11 @@ internal object TACZGunPackScanner {
     // 兼容层 ③ C13：1.20 枪包的战利品注入目录（上游 FileToIdConverter.json("tacz_loot_injectors")）
     private val LOOT_INJECTOR_PATTERN: Pattern =
         Pattern.compile("^data/([a-z0-9_.-]+)/tacz_loot_injectors/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    // 兼容层 ③：配件变体 / 槽位适配器索引目录（data 与 display 域本轮暂不解析，留待展示轮）
+    private val ATTACHMENT_VARIANT_INDEX_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/index/attachment_variants/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    private val SLOT_ADAPTER_INDEX_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/index/slot_adapters/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
 
     internal fun scan(packsRoot: File): TACZRuntimeSnapshot {
         if (!packsRoot.exists()) {
@@ -491,6 +546,8 @@ internal object TACZGunPackScanner {
         val rawTranslations = LinkedHashMap<String, LinkedHashMap<String, String>>()
         val rawDataScripts = LinkedHashMap<ResourceLocation, String>()
         val rawLootInjections = ArrayList<TACZLootInjectionDefinition>()
+        val rawAttachmentVariantIndices = LinkedHashMap<ResourceLocation, TACZAttachmentVariantIndexDefinition>()
+        val rawSlotAdapterIndices = LinkedHashMap<ResourceLocation, TACZSlotAdapterIndexDefinition>()
         val issues = mutableListOf<String>()
 
         val entries = packsRoot.listFiles()?.sortedBy { it.name.lowercase(Locale.ROOT) }.orEmpty()
@@ -517,6 +574,8 @@ internal object TACZGunPackScanner {
                 rawTranslations = rawTranslations,
                 rawDataScripts = rawDataScripts,
                 rawLootInjections = rawLootInjections,
+                rawAttachmentVariantIndices = rawAttachmentVariantIndices,
+                rawSlotAdapterIndices = rawSlotAdapterIndices,
                 issues = issues,
             )
         }
@@ -585,6 +644,8 @@ internal object TACZGunPackScanner {
             blockDisplays = rawBlockDisplays.toMap(),
             dataScripts = rawDataScripts.toMap(),
             lootInjections = rawLootInjections.toList(),
+            attachmentVariantIndices = rawAttachmentVariantIndices.toMap(),
+            slotAdapterIndices = rawSlotAdapterIndices.toMap(),
             translations = rawTranslations.mapValues { (_, values) -> values.toMap() },
             issues = issues.toList(),
         )
@@ -612,6 +673,8 @@ internal object TACZGunPackScanner {
         rawTranslations: MutableMap<String, LinkedHashMap<String, String>>,
         rawDataScripts: MutableMap<ResourceLocation, String>,
         rawLootInjections: MutableList<TACZLootInjectionDefinition>,
+        rawAttachmentVariantIndices: MutableMap<ResourceLocation, TACZAttachmentVariantIndexDefinition>,
+        rawSlotAdapterIndices: MutableMap<ResourceLocation, TACZSlotAdapterIndexDefinition>,
         issues: MutableList<String>,
     ): Unit {
         if (!candidate.isDirectory && !(candidate.isFile && candidate.name.lowercase(Locale.ROOT).endsWith(".zip"))) {
@@ -643,6 +706,8 @@ internal object TACZGunPackScanner {
                         rawTranslations = rawTranslations,
                         rawDataScripts = rawDataScripts,
                         rawLootInjections = rawLootInjections,
+                        rawAttachmentVariantIndices = rawAttachmentVariantIndices,
+                        rawSlotAdapterIndices = rawSlotAdapterIndices,
                         issues = issues,
                     )
                 }
@@ -671,6 +736,8 @@ internal object TACZGunPackScanner {
                             rawTranslations = rawTranslations,
                             rawDataScripts = rawDataScripts,
                             rawLootInjections = rawLootInjections,
+                            rawAttachmentVariantIndices = rawAttachmentVariantIndices,
+                            rawSlotAdapterIndices = rawSlotAdapterIndices,
                             issues = issues,
                         )
                     }
@@ -705,6 +772,8 @@ internal object TACZGunPackScanner {
         rawTranslations: MutableMap<String, LinkedHashMap<String, String>>,
         rawDataScripts: MutableMap<ResourceLocation, String>,
         rawLootInjections: MutableList<TACZLootInjectionDefinition>,
+        rawAttachmentVariantIndices: MutableMap<ResourceLocation, TACZAttachmentVariantIndexDefinition>,
+        rawSlotAdapterIndices: MutableMap<ResourceLocation, TACZSlotAdapterIndexDefinition>,
         issues: MutableList<String>,
     ): Unit {
         val packMetaText = source.readText("gunpack.meta.json") ?: return
@@ -836,6 +905,16 @@ internal object TACZGunPackScanner {
                         if (parsed != null) {
                             rawLootInjections += parsed
                         }
+                    }
+                    ATTACHMENT_VARIANT_INDEX_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, ATTACHMENT_VARIANT_INDEX_PATTERN)
+                        val index = TACZJson.fromJson(requireNotNull(source.readText(entryName)), TACZAttachmentVariantIndexDefinition::class.java)
+                        rawAttachmentVariantIndices[id] = index
+                    }
+                    SLOT_ADAPTER_INDEX_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, SLOT_ADAPTER_INDEX_PATTERN)
+                        val index = TACZJson.fromJson(requireNotNull(source.readText(entryName)), TACZSlotAdapterIndexDefinition::class.java)
+                        rawSlotAdapterIndices[id] = index
                     }
                 }
             } catch (throwable: Throwable) {

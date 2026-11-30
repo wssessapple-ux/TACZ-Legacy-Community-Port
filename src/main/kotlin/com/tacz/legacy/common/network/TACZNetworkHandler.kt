@@ -43,6 +43,8 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageFpvExit>()
         registerC2S<ClientMessageFpvReturn>()
         registerC2S<ClientMessageAlbumOpen>()
+        registerC2S<ClientMessageSetAttachmentVariant>()
+        registerC2S<ClientMessageSetSlotAdapter>()
 
         // Server -> Client (events)
         registerS2C(ServerMessageGunShoot.Handler::class.java, ServerMessageGunShoot::class.java)

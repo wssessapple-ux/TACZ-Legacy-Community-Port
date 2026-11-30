@@ -282,6 +282,27 @@ internal object TACZGunPackPresentation {
     fun compatibleGunCount(snapshot: TACZRuntimeSnapshot, attachmentId: ResourceLocation): Int =
         snapshot.guns.keys.count { gunId -> allowsAttachment(snapshot, gunId, attachmentId) }
 
+    /**
+     * 变体是否适用于附件（对齐上游 CommonAttachmentVariantIndex.appliesTo）。
+     * targets 精确 id 命中，或 target_tags 引用的 tacz_tags 文件展开后命中。
+     */
+    fun attachmentVariantAppliesTo(
+        snapshot: TACZRuntimeSnapshot,
+        variantId: ResourceLocation,
+        attachmentId: ResourceLocation,
+    ): Boolean {
+        val index = snapshot.attachmentVariantIndices[variantId] ?: return false
+        if (index.targets.contains(attachmentId)) {
+            return true
+        }
+        if (index.targetTags.isEmpty()) {
+            return false
+        }
+        // target_tags 是 tacz_tags 文件 id 列表；本地匹配器以 "#" 前缀识别标签引用
+        val entries = index.targetTags.map { "#$it" }.toSet()
+        return matchesAttachmentEntries(snapshot, entries, attachmentId, mutableSetOf())
+    }
+
     fun prettyResourceName(id: ResourceLocation): String {
         val path = id.path.substringAfterLast('/')
         return path
@@ -291,7 +312,7 @@ internal object TACZGunPackPresentation {
             .ifBlank { id.toString() }
     }
 
-    private fun matchesAttachmentEntries(
+    internal fun matchesAttachmentEntries(
         snapshot: TACZRuntimeSnapshot,
         entries: Set<String>,
         attachmentId: ResourceLocation,
