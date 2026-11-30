@@ -34,6 +34,13 @@ public class AttachmentDisplay {
     @SerializedName("show_muzzle")
     private boolean showMuzzle = false;
 
+    /**
+     * 安装该配件后，是否显示枪械模型上由 {@code adapter} 指定的转接座（挂载点）。
+     * 上游默认 true；设为 false 可避免配件自带转接结构时出现重叠。
+     */
+    @SerializedName("show_mount")
+    private boolean showMount = true;
+
     @Nullable
     @SerializedName("zoom")
     private float[] zoom;
@@ -85,6 +92,20 @@ public class AttachmentDisplay {
     @SerializedName("scope_lens")
     private ScopeLensConfig scopeLens = new ScopeLensConfig();
 
+    /**
+     * 瞄具静止（腰射）时第一人称枪模的额外高度补偿（上游 idle_scope_height_adjust）。
+     * 单位 1/16 块；消费侧（开镜高度过渡）接入前先存字段。
+     */
+    @SerializedName("idle_scope_height_adjust")
+    private float idleScopeHeightAdjust = 0f;
+
+    /**
+     * 装上该枪口配件后枪口火光/烟沿枪管前移的距离（上游 muzzle_flash_offset，单位 1/16 块）。
+     * 缺省 0 = 不偏移，与旧行为一致。
+     */
+    @SerializedName("muzzle_flash_offset")
+    private float muzzleFlashOffset = 0f;
+
     public String getVariantMode() {
         return variantMode == null ? "replace" : variantMode;
     }
@@ -96,6 +117,18 @@ public class AttachmentDisplay {
 
     public ScopeLensConfig getScopeLens() {
         return scopeLens;
+    }
+
+    public boolean isShowMount() {
+        return showMount;
+    }
+
+    public float getIdleScopeHeightAdjust() {
+        return idleScopeHeightAdjust;
+    }
+
+    public float getMuzzleFlashOffset() {
+        return muzzleFlashOffset;
     }
 
     public ResourceLocation getSlotTextureLocation() {

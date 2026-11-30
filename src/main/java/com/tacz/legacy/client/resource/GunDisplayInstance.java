@@ -51,6 +51,7 @@ public class GunDisplayInstance {
     private ResourceLocation modelTexture;
     private float ironZoom = 1.2f;
     private float zoomModelFov = 70f;
+    private float modelFov = 70f;
     private boolean showCrosshair = false;
     private AmmoCountStyle ammoCountStyle = AmmoCountStyle.NORMAL;
     private @Nullable LaserConfig laserConfig;
@@ -72,6 +73,7 @@ public class GunDisplayInstance {
             instance.checkLaserConfig(display);
             instance.ironZoom = Math.max(display.getIronZoom(), 1.0f);
             instance.zoomModelFov = Math.min(display.getZoomModelFov(), 70f);
+            instance.modelFov = display.getModelFov();
             instance.showCrosshair = display.isShowCrosshair();
             instance.ammoCountStyle = display.getAmmoCountStyle();
             instance.playerAnimator3rdFixedHand = display.is3rdFixedHand();
@@ -293,6 +295,10 @@ public class GunDisplayInstance {
 
     public float getZoomModelFov() {
         return zoomModelFov;
+    }
+
+    public float getModelFov() {
+        return modelFov;
     }
 
     public boolean isShowCrosshair() {

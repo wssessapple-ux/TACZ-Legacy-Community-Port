@@ -26,6 +26,25 @@ public class GunDisplay {
     private float ironZoom = 1.2f;
     @SerializedName("zoom_model_fov")
     private float zoomModelFov = 70f;
+
+    /** 常驻（腰射）状态第一人称枪模型 FOV（上游 model_fov）。 */
+    @SerializedName("model_fov")
+    private float modelFov = 70f;
+
+    /** 开镜定位分轴曲线（上游 ads_path）；可空，无配置时保留线性插值。 */
+    @Nullable
+    @SerializedName("ads_path")
+    private AdsPath adsPath;
+
+    /** 世界/模型 FOV 开镜过渡曲线（上游 ads_fov）；可空，回退线性。 */
+    @Nullable
+    @SerializedName("ads_fov")
+    private AdsFov adsFov;
+
+    /** ADS 曲线预设引用（上游 ads_preset），指向包内 ads_presets 下的预设；合并接入前先存引用。 */
+    @Nullable
+    @SerializedName("ads_preset")
+    private ResourceLocation adsPreset;
     @Nullable
     @SerializedName("lod")
     private GunLod gunLod;
@@ -188,6 +207,25 @@ public class GunDisplay {
 
     public float getZoomModelFov() {
         return zoomModelFov;
+    }
+
+    public float getModelFov() {
+        return modelFov;
+    }
+
+    @Nullable
+    public AdsPath getAdsPath() {
+        return adsPath;
+    }
+
+    @Nullable
+    public AdsFov getAdsFov() {
+        return adsFov;
+    }
+
+    @Nullable
+    public ResourceLocation getAdsPreset() {
+        return adsPreset;
     }
 
     public boolean isShowCrosshair() {
