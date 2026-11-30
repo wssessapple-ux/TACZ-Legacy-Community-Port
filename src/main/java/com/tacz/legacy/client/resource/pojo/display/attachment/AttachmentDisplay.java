@@ -66,6 +66,38 @@ public class AttachmentDisplay {
     @SerializedName("text_show")
     private Map<String, TextShow> textShows = Maps.newHashMap();
 
+    /**
+     * 变体渲染模式：replace（默认，替换附件模型）| overlay（叠层）。
+     * 附件自身 display 不消费；变体 display 用它决定渲染方式。
+     */
+    @SerializedName("mode")
+    private String variantMode = "replace";
+
+    /**
+     * 叠层/适配器挂载偏移（mount_offset [x,y,z]，单位 1/16 块）。
+     * 用 float[]：单测环境无 LWJGL，Gson 反射解析 float[] 无依赖。
+     */
+    @Nullable
+    @SerializedName("mount_offset")
+    private float[] mountOffset;
+
+    @Nullable
+    @SerializedName("scope_lens")
+    private ScopeLensConfig scopeLens = new ScopeLensConfig();
+
+    public String getVariantMode() {
+        return variantMode == null ? "replace" : variantMode;
+    }
+
+    @Nullable
+    public float[] getMountOffset() {
+        return mountOffset;
+    }
+
+    public ScopeLensConfig getScopeLens() {
+        return scopeLens;
+    }
+
     public ResourceLocation getSlotTextureLocation() {
         return slotTextureLocation;
     }
@@ -146,6 +178,11 @@ public class AttachmentDisplay {
         if (attachmentLod != null && attachmentLod.getModelTexture() != null) {
             attachmentLod.setModelTexture(expandTexturePath(attachmentLod.getModelTexture()));
         }
+        // scope_lens 允许 json 显式写 null 关闭（回默认实例），并做范围收敛。
+        if (scopeLens == null) {
+            scopeLens = new ScopeLensConfig();
+        }
+        scopeLens.init();
     }
 
     private static ResourceLocation expandTexturePath(ResourceLocation shortId) {

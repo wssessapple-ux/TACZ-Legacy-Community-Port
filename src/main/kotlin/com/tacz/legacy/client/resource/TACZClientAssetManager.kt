@@ -13,6 +13,8 @@ import com.tacz.legacy.client.model.BedrockAmmoModel
 import com.tacz.legacy.client.sound.GunPackAssetLocator
 import com.tacz.legacy.client.sound.GunPackSoundResourcePack
 import com.tacz.legacy.client.resource.index.ClientAttachmentIndex
+import com.tacz.legacy.client.resource.index.ClientAttachmentVariantIndex
+import com.tacz.legacy.client.resource.index.ClientSlotAdapterIndex
 import com.tacz.legacy.client.resource.gltf.GltfAnimationData
 import com.tacz.legacy.client.renderer.gltf.GltfMeshRenderer
 import com.tacz.legacy.client.renderer.item.TACZGunItemRenderer
@@ -151,6 +153,16 @@ internal object TACZClientAssetManager {
     /** Cached ClientAttachmentIndex objects, keyed by attachment ResourceLocation. */
     private val attachmentIndices = LinkedHashMap<ResourceLocation, ClientAttachmentIndex>()
 
+    /** 已解析的变体/适配器 display（AttachmentDisplay 同型），keyed by display id。 */
+    private val attachmentVariantDisplays = LinkedHashMap<ResourceLocation, AttachmentDisplay>()
+    private val slotAdapterDisplays = LinkedHashMap<ResourceLocation, AttachmentDisplay>()
+
+    /** 变体客户端索引，keyed by variant id。 */
+    private val attachmentVariantIndices = LinkedHashMap<ResourceLocation, ClientAttachmentVariantIndex>()
+
+    /** 槽位适配器客户端索引，keyed by adapter id。 */
+    private val slotAdapterClientIndices = LinkedHashMap<ResourceLocation, ClientSlotAdapterIndex>()
+
     /** Cached shell render assets keyed by ammo ResourceLocation. */
     private val ammoShellRenderAssets = LinkedHashMap<ResourceLocation, ShellRenderAsset?>()
 
@@ -192,6 +204,10 @@ internal object TACZClientAssetManager {
     fun getScript(id: ResourceLocation): LuaTable? = scripts[id]
     fun getGunDisplayInstance(displayId: ResourceLocation): GunDisplayInstance? = gunDisplayInstances[displayId]
     fun getAttachmentIndex(attachmentId: ResourceLocation): ClientAttachmentIndex? = attachmentIndices[attachmentId]
+    fun getAttachmentVariantDisplay(id: ResourceLocation): AttachmentDisplay? = attachmentVariantDisplays[id]
+    fun getSlotAdapterDisplay(id: ResourceLocation): AttachmentDisplay? = slotAdapterDisplays[id]
+    fun getAttachmentVariantIndex(variantId: ResourceLocation): ClientAttachmentVariantIndex? = attachmentVariantIndices[variantId]
+    fun getSlotAdapterIndex(adapterId: ResourceLocation): ClientSlotAdapterIndex? = slotAdapterClientIndices[adapterId]
     fun getAmmoShellRenderAsset(ammoId: ResourceLocation): ShellRenderAsset? {
         if (ammoShellRenderAssets.containsKey(ammoId)) {
             return ammoShellRenderAssets[ammoId]
@@ -219,6 +235,8 @@ internal object TACZClientAssetManager {
         ammoDisplays: Collection<AmmoDisplay>,
         attachmentDisplays: Collection<AttachmentDisplay>,
         blockDisplays: Collection<BlockDisplay>,
+        variantDisplays: Collection<AttachmentDisplay> = emptyList(),
+        slotAdapterDisplays: Collection<AttachmentDisplay> = emptyList(),
     ): ClientAssetLoadPlan {
         val neededModels = LinkedHashSet<ResourceLocation>()
         val neededTextures = LinkedHashSet<ResourceLocation>()
@@ -268,6 +286,11 @@ internal object TACZClientAssetManager {
             display.modelTexture?.let(neededTextures::add)
         }
 
+        for (display in variantDisplays + slotAdapterDisplays) {
+            display.model?.let(neededModels::add)
+            display.texture?.let(neededTextures::add)
+        }
+
         return ClientAssetLoadPlan(
             models = neededModels,
             textures = neededTextures,
@@ -287,11 +310,15 @@ internal object TACZClientAssetManager {
         parseAmmoDisplayDefinitions(snapshot.ammoDisplays)
         parseAttachmentDisplayDefinitions(snapshot.attachmentDisplays)
         parseBlockDisplayDefinitions(snapshot.blockDisplays)
+        parseAttachmentLikeDisplays(snapshot.attachmentVariantDisplays, attachmentVariantDisplays, "attachment-variant-display")
+        parseAttachmentLikeDisplays(snapshot.slotAdapterDisplays, slotAdapterDisplays, "slot-adapter-display")
         val loadPlan = buildAssetLoadPlan(
             gunDisplays = gunDisplays.values,
             ammoDisplays = ammoDisplays.values,
             attachmentDisplays = attachmentDisplays.values,
             blockDisplays = blockDisplays.values,
+            variantDisplays = attachmentVariantDisplays.values,
+            slotAdapterDisplays = slotAdapterDisplays.values,
         )
 
         // 全量加载：除 display 引用的脚本外，把每个 gun_pack 的 assets/<ns>/scripts/ 下
@@ -321,6 +348,8 @@ internal object TACZClientAssetManager {
         GunPackSoundResourcePack.synchronize(soundResources, TACZAudioRuntime.shouldUseLegacyMinecraftBridge())
 
         buildAttachmentIndices(snapshot)
+        buildAttachmentVariantIndices(snapshot)
+        buildSlotAdapterIndices(snapshot)
 
         val totalDisplays = gunDisplays.size + ammoDisplays.size + attachmentDisplays.size + blockDisplays.size
         TACZLegacy.logger.info(MARKER,
@@ -349,6 +378,48 @@ internal object TACZClientAssetManager {
             }
         }
         TACZLegacy.logger.info(MARKER, "Built {} client attachment indices", attachmentIndices.size)
+    }
+
+    /** 按 snapshot 的变体索引构建客户端变体索引；display/模型缺失则该变体缺失，渲染端回退附件自身。 */
+    private fun buildAttachmentVariantIndices(snapshot: TACZRuntimeSnapshot) {
+        attachmentVariantIndices.clear()
+        for ((variantId, definition) in snapshot.attachmentVariantIndices) {
+            val displayId = definition.display ?: continue
+            val display = attachmentVariantDisplays[displayId] ?: continue
+            runCatching {
+                ClientAttachmentVariantIndex.create(variantId, display, this)
+            }.onSuccess { index ->
+                if (index != null) {
+                    attachmentVariantIndices[variantId] = index
+                }
+            }.onFailure { failure ->
+                TACZLegacy.logger.warn(MARKER, "Failed to build attachment variant index {}: {}", variantId, failure.message)
+            }
+        }
+        if (attachmentVariantIndices.isNotEmpty()) {
+            TACZLegacy.logger.info(MARKER, "Attachment variant indices built: {}", attachmentVariantIndices.size)
+        }
+    }
+
+    /** 按 snapshot 的适配器索引构建客户端适配器索引；模型/贴图缺失则该条缺失。 */
+    private fun buildSlotAdapterIndices(snapshot: TACZRuntimeSnapshot) {
+        slotAdapterClientIndices.clear()
+        for ((adapterId, definition) in snapshot.slotAdapterIndices) {
+            val displayId = definition.display ?: continue
+            val display = slotAdapterDisplays[displayId] ?: continue
+            runCatching {
+                ClientSlotAdapterIndex.create(adapterId, display, this)
+            }.onSuccess { index ->
+                if (index != null) {
+                    slotAdapterClientIndices[adapterId] = index
+                }
+            }.onFailure { failure ->
+                TACZLegacy.logger.warn(MARKER, "Failed to build slot adapter index {}: {}", adapterId, failure.message)
+            }
+        }
+        if (slotAdapterClientIndices.isNotEmpty()) {
+            TACZLegacy.logger.info(MARKER, "Slot adapter indices built: {}", slotAdapterClientIndices.size)
+        }
     }
 
     private fun buildGunDisplayInstances() {
@@ -394,6 +465,16 @@ internal object TACZClientAssetManager {
             index.getAttachmentModel()?.releaseBakedMesh()
         }
         attachmentIndices.clear()
+        attachmentVariantIndices.values.forEach { index ->
+            index.getAttachmentModel()?.releaseBakedMesh()
+        }
+        attachmentVariantIndices.clear()
+        slotAdapterClientIndices.values.forEach { index ->
+            index.getAdapterModel()?.releaseBakedMesh()
+        }
+        slotAdapterClientIndices.clear()
+        attachmentVariantDisplays.clear()
+        slotAdapterDisplays.clear()
         gunDisplayInstances.clear()
         ammoShellRenderAssets.clear()
         TACZAudioRuntime.clear()
@@ -475,8 +556,24 @@ internal object TACZClientAssetManager {
         }
     }
 
-    private fun parseBlockDisplayDefinitions(rawDisplays: Map<ResourceLocation, TACZDisplayDefinition>) {
+    /** 变体/适配器 display 复用 AttachmentDisplay POJO；不注册音效引用。 */
+    private fun parseAttachmentLikeDisplays(
+        rawDisplays: Map<ResourceLocation, TACZDisplayDefinition>,
+        target: MutableMap<ResourceLocation, AttachmentDisplay>,
+        kind: String,
+    ) {
         for ((id, def) in rawDisplays) {
+            try {
+                val display = DISPLAY_GSON.fromJson(def.raw, AttachmentDisplay::class.java)
+                display.init()
+                target[id] = display
+            } catch (e: Exception) {
+                TACZLegacy.logger.warn(MARKER, "Failed to parse {}: {}", kind, id, e)
+            }
+        }
+    }
+
+    private fun parseBlockDisplayDefinitions(rawDisplays: Map<ResourceLocation, TACZDisplayDefinition>) {        for ((id, def) in rawDisplays) {
             try {
                 val display = DISPLAY_GSON.fromJson(def.raw, BlockDisplay::class.java)
                 display.init()

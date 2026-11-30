@@ -410,6 +410,10 @@ internal data class TACZRuntimeSnapshot(
     val attachmentVariantIndices: Map<ResourceLocation, TACZAttachmentVariantIndexDefinition> = emptyMap(),
     /** 兼容层 ③：槽位适配器索引（附件上的附件挂载形态的槽位与允许清单）。 */
     val slotAdapterIndices: Map<ResourceLocation, TACZSlotAdapterIndexDefinition> = emptyMap(),
+    /** 变体 display 定义：assets 下 display/attachment_variants 目录的 json。 */
+    val attachmentVariantDisplays: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
+    /** 槽位适配器 display 定义：assets 下 display/slot_adapters 目录的 json。 */
+    val slotAdapterDisplays: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
     val issues: List<String>,
 ) {
     private val gunIdsByItemType: Map<String, List<ResourceLocation>> by lazy {
@@ -521,6 +525,11 @@ internal object TACZGunPackScanner {
         Pattern.compile("^data/([a-z0-9_.-]+)/index/attachment_variants/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
     private val SLOT_ADAPTER_INDEX_PATTERN: Pattern =
         Pattern.compile("^data/([a-z0-9_.-]+)/index/slot_adapters/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    // 变体 / 槽位适配器 display 域（assets/<ns>/display/...）；data 数值/配置域仍留后。
+    private val ATTACHMENT_VARIANT_DISPLAY_PATTERN: Pattern =
+        Pattern.compile("^assets/([a-z0-9_.-]+)/display/attachment_variants/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    private val SLOT_ADAPTER_DISPLAY_PATTERN: Pattern =
+        Pattern.compile("^assets/([a-z0-9_.-]+)/display/slot_adapters/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
 
     internal fun scan(packsRoot: File): TACZRuntimeSnapshot {
         if (!packsRoot.exists()) {
@@ -548,6 +557,8 @@ internal object TACZGunPackScanner {
         val rawLootInjections = ArrayList<TACZLootInjectionDefinition>()
         val rawAttachmentVariantIndices = LinkedHashMap<ResourceLocation, TACZAttachmentVariantIndexDefinition>()
         val rawSlotAdapterIndices = LinkedHashMap<ResourceLocation, TACZSlotAdapterIndexDefinition>()
+        val rawAttachmentVariantDisplays = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
+        val rawSlotAdapterDisplays = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
         val issues = mutableListOf<String>()
 
         val entries = packsRoot.listFiles()?.sortedBy { it.name.lowercase(Locale.ROOT) }.orEmpty()
@@ -576,6 +587,8 @@ internal object TACZGunPackScanner {
                 rawLootInjections = rawLootInjections,
                 rawAttachmentVariantIndices = rawAttachmentVariantIndices,
                 rawSlotAdapterIndices = rawSlotAdapterIndices,
+                rawAttachmentVariantDisplays = rawAttachmentVariantDisplays,
+                rawSlotAdapterDisplays = rawSlotAdapterDisplays,
                 issues = issues,
             )
         }
@@ -646,6 +659,8 @@ internal object TACZGunPackScanner {
             lootInjections = rawLootInjections.toList(),
             attachmentVariantIndices = rawAttachmentVariantIndices.toMap(),
             slotAdapterIndices = rawSlotAdapterIndices.toMap(),
+            attachmentVariantDisplays = rawAttachmentVariantDisplays.toMap(),
+            slotAdapterDisplays = rawSlotAdapterDisplays.toMap(),
             translations = rawTranslations.mapValues { (_, values) -> values.toMap() },
             issues = issues.toList(),
         )
@@ -675,6 +690,8 @@ internal object TACZGunPackScanner {
         rawLootInjections: MutableList<TACZLootInjectionDefinition>,
         rawAttachmentVariantIndices: MutableMap<ResourceLocation, TACZAttachmentVariantIndexDefinition>,
         rawSlotAdapterIndices: MutableMap<ResourceLocation, TACZSlotAdapterIndexDefinition>,
+        rawAttachmentVariantDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
+        rawSlotAdapterDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
         issues: MutableList<String>,
     ): Unit {
         if (!candidate.isDirectory && !(candidate.isFile && candidate.name.lowercase(Locale.ROOT).endsWith(".zip"))) {
@@ -708,6 +725,8 @@ internal object TACZGunPackScanner {
                         rawLootInjections = rawLootInjections,
                         rawAttachmentVariantIndices = rawAttachmentVariantIndices,
                         rawSlotAdapterIndices = rawSlotAdapterIndices,
+                        rawAttachmentVariantDisplays = rawAttachmentVariantDisplays,
+                        rawSlotAdapterDisplays = rawSlotAdapterDisplays,
                         issues = issues,
                     )
                 }
@@ -738,6 +757,8 @@ internal object TACZGunPackScanner {
                             rawLootInjections = rawLootInjections,
                             rawAttachmentVariantIndices = rawAttachmentVariantIndices,
                             rawSlotAdapterIndices = rawSlotAdapterIndices,
+                            rawAttachmentVariantDisplays = rawAttachmentVariantDisplays,
+                            rawSlotAdapterDisplays = rawSlotAdapterDisplays,
                             issues = issues,
                         )
                     }
@@ -774,6 +795,8 @@ internal object TACZGunPackScanner {
         rawLootInjections: MutableList<TACZLootInjectionDefinition>,
         rawAttachmentVariantIndices: MutableMap<ResourceLocation, TACZAttachmentVariantIndexDefinition>,
         rawSlotAdapterIndices: MutableMap<ResourceLocation, TACZSlotAdapterIndexDefinition>,
+        rawAttachmentVariantDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
+        rawSlotAdapterDisplays: MutableMap<ResourceLocation, TACZDisplayDefinition>,
         issues: MutableList<String>,
     ): Unit {
         val packMetaText = source.readText("gunpack.meta.json") ?: return
@@ -915,6 +938,14 @@ internal object TACZGunPackScanner {
                         val id = resourceIdFrom(entryName, SLOT_ADAPTER_INDEX_PATTERN)
                         val index = TACZJson.fromJson(requireNotNull(source.readText(entryName)), TACZSlotAdapterIndexDefinition::class.java)
                         rawSlotAdapterIndices[id] = index
+                    }
+                    ATTACHMENT_VARIANT_DISPLAY_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, ATTACHMENT_VARIANT_DISPLAY_PATTERN)
+                        rawAttachmentVariantDisplays[id] = TACZDisplayDefinition(id, TACZJson.parseObject(requireNotNull(source.readText(entryName))))
+                    }
+                    SLOT_ADAPTER_DISPLAY_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, SLOT_ADAPTER_DISPLAY_PATTERN)
+                        rawSlotAdapterDisplays[id] = TACZDisplayDefinition(id, TACZJson.parseObject(requireNotNull(source.readText(entryName))))
                     }
                 }
             } catch (throwable: Throwable) {

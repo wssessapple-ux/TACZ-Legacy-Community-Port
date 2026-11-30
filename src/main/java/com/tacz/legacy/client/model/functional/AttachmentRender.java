@@ -7,12 +7,18 @@ import com.tacz.legacy.client.model.BedrockGunModel;
 import com.tacz.legacy.client.model.IFunctionalRenderer;
 import com.tacz.legacy.client.resource.TACZClientAssetManager;
 import com.tacz.legacy.client.resource.index.ClientAttachmentIndex;
+import com.tacz.legacy.client.resource.index.ClientAttachmentVariantIndex;
+import com.tacz.legacy.client.resource.index.ClientSlotAdapterIndex;
+import com.tacz.legacy.common.item.LegacySlotAdapterHelper;
+import com.tacz.legacy.common.item.LegacyVariantHelper;
+import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.util.vector.Vector3f;
 
 import javax.annotation.Nullable;
 import java.nio.FloatBuffer;
@@ -47,8 +53,16 @@ public class AttachmentRender implements IFunctionalRenderer {
         if (attachmentIndex == null) {
             return;
         }
+        // 附件变体：replace=替换模型/贴图，overlay=原模型之后叠层渲染。
+        ClientAttachmentVariantIndex variantIndex = resolveVariantIndex(attachmentItem);
         BedrockAttachmentModel model = attachmentIndex.getAttachmentModel();
         ResourceLocation textureId = attachmentIndex.getModelTexture();
+        if (variantIndex != null && variantIndex.isReplaceMode()
+                && variantIndex.getAttachmentModel() != null && variantIndex.getModelTexture() != null) {
+            // replace 模式整体替换模型与贴图。
+            model = variantIndex.getAttachmentModel();
+            textureId = variantIndex.getModelTexture();
+        }
         if (model == null || textureId == null) {
             return;
         }
@@ -59,22 +73,123 @@ public class AttachmentRender implements IFunctionalRenderer {
 
         Minecraft mc = Minecraft.getMinecraft();
         GlStateManager.pushMatrix();
-        GlStateManager.translate(0.0f, -1.5f, 0.0f);
-        mc.getTextureManager().bindTexture(registeredTexture);
-        // 光影无模板降级时，division 需要一张抠黑的贴图副本；把原始贴图 ID 告诉模型。
-        model.setTextureLocation(textureId);
-        if (bloomOnly) {
-            model.renderBloom(attachmentItem, gunItem);
-        } else {
-            model.render(attachmentItem, gunItem);
-        }
-        model.cleanAnimationTransform();
-        model.cleanCameraAnimationTransform();
-        GlStateManager.popMatrix();
+        try {
+            GlStateManager.translate(0.0f, -1.5f, 0.0f);
+            mc.getTextureManager().bindTexture(registeredTexture);
+            // 光影无模板降级时，division 需要一张抠黑的贴图副本；把原始贴图 ID 告诉模型。
+            model.setTextureLocation(textureId);
+            try {
+                // 槽位适配器（增高座）：在附件模型之前渲染（座在下、附件在上），
+                // 随后 mountOffset 抬升附件本体（y 取负=向上）。
+                ClientSlotAdapterIndex slotAdapter = resolveSlotAdapter(
+                        gunItem, iAttachment.getType(attachmentItem), iAttachment.getAttachmentId(attachmentItem));
+                if (slotAdapter != null && slotAdapter.getAdapterModel() != null && slotAdapter.getModelTexture() != null) {
+                    ResourceLocation adapterTexture = TACZClientAssetManager.INSTANCE.getTextureLocation(slotAdapter.getModelTexture());
+                    if (adapterTexture != null) {
+                        mc.getTextureManager().bindTexture(adapterTexture);
+                        slotAdapter.getAdapterModel().setTextureLocation(slotAdapter.getModelTexture());
+                        if (bloomOnly) {
+                            slotAdapter.getAdapterModel().renderBloom(ItemStack.EMPTY, gunItem);
+                        } else {
+                            slotAdapter.getAdapterModel().render(ItemStack.EMPTY, gunItem);
+                        }
+                        if (slotAdapter.getMountOffset() != null) {
+                            Vector3f off = slotAdapter.getMountOffset();
+                            GlStateManager.translate(off.x / 16.0f, -off.y / 16.0f, off.z / 16.0f);
+                        }
+                        mc.getTextureManager().bindTexture(registeredTexture);
+                    }
+                }
 
-        if (gunTexture != null) {
-            mc.getTextureManager().bindTexture(gunTexture);
+                if (bloomOnly) {
+                    model.renderBloom(attachmentItem, gunItem);
+                } else {
+                    model.render(attachmentItem, gunItem);
+                }
+
+                // overlay 模式：原附件渲染完成后叠层渲染变体模型（+ mountOffset）。
+                if (variantIndex != null && variantIndex.isOverlayMode()
+                        && variantIndex.getAttachmentModel() != null && variantIndex.getModelTexture() != null) {
+                    ResourceLocation variantTexture = TACZClientAssetManager.INSTANCE.getTextureLocation(variantIndex.getModelTexture());
+                    if (variantTexture != null) {
+                        if (variantIndex.getMountOffset() != null) {
+                            applyMountOffset(variantIndex.getMountOffset());
+                        }
+                        mc.getTextureManager().bindTexture(variantTexture);
+                        variantIndex.getAttachmentModel().setTextureLocation(variantIndex.getModelTexture());
+                        BedrockAttachmentModel overlayModel = variantIndex.getAttachmentModel();
+                        if (bloomOnly) {
+                            overlayModel.renderBloom(attachmentItem, gunItem);
+                        } else {
+                            overlayModel.render(attachmentItem, gunItem);
+                        }
+                    }
+                }
+            } finally {
+                model.cleanAnimationTransform();
+                model.cleanCameraAnimationTransform();
+            }
+        } finally {
+            GlStateManager.popMatrix();
+            if (gunTexture != null) {
+                mc.getTextureManager().bindTexture(gunTexture);
+            }
         }
+    }
+
+    /**
+     * 枪上该槽位的生效适配器（选中+可用+允许该附件）→ 客户端索引。
+     * 无枪上下文/未选/不允许 → null（附件按直装渲染）。
+     */
+    @Nullable
+    private static ClientSlotAdapterIndex resolveSlotAdapter(
+            @Nullable ItemStack gunItem,
+            AttachmentType type,
+            ResourceLocation attachmentId
+    ) {
+        if (gunItem == null || gunItem.isEmpty()) {
+            return null;
+        }
+        ResourceLocation adapterId = LegacySlotAdapterHelper.getEffectiveSlotAdapter(
+                TACZGunPackRuntimeRegistry.currentSnapshotForJava(),
+                gunItem,
+                type,
+                attachmentId
+        );
+        if (adapterId == null) {
+            return null;
+        }
+        return TACZClientAssetManager.INSTANCE.getSlotAdapterIndex(adapterId);
+    }
+
+    /** 读附件 NBT "Variant" → 客户端变体索引（无变体/未加载 → null）。 */
+    @Nullable
+    private static ClientAttachmentVariantIndex resolveVariantIndex(ItemStack attachmentItem) {
+        ResourceLocation variantId = LegacyVariantHelper.getVariant(attachmentItem);
+        if (variantId == null) {
+            return null;
+        }
+        return TACZClientAssetManager.INSTANCE.getAttachmentVariantIndex(variantId);
+    }
+
+    /** 叠层/适配器挂载偏移（mount_offset 单位=1/16 块）。 */
+    private static void applyMountOffset(Vector3f offset) {
+        GlStateManager.translate(offset.x / 16.0f, offset.y / 16.0f, offset.z / 16.0f);
+    }
+
+    /** Resolve the actual replace model, rather than trusting the base attachment flags. */
+    public static boolean hasScopeModel(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        IAttachment attachment = IAttachment.getIAttachmentOrNull(stack);
+        if (attachment == null) return false;
+        ClientAttachmentIndex index = TACZClientAssetManager.INSTANCE.getAttachmentIndex(attachment.getAttachmentId(stack));
+        if (index == null) return false;
+        BedrockAttachmentModel model = index.getAttachmentModel();
+        ClientAttachmentVariantIndex variant = resolveVariantIndex(stack);
+        if (variant != null && variant.isReplaceMode() && variant.getAttachmentModel() != null && variant.getModelTexture() != null) {
+            model = variant.getAttachmentModel();
+        }
+        return model != null && model.isScope();
     }
 
     @Override

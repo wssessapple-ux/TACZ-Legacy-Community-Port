@@ -87,7 +87,7 @@ public class ClientAttachmentIndex {
     }
 
     @Nullable
-    private static BedrockAttachmentModel loadAttachmentModel(
+    public static BedrockAttachmentModel loadAttachmentModel(
             @Nullable ResourceLocation modelLocation,
             TACZClientAssetManager assets,
             boolean scope,
