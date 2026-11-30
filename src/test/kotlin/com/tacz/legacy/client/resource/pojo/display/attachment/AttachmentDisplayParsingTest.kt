@@ -226,4 +226,39 @@ class AttachmentDisplayParsingTest {
         assertNotNull(display.scopeLens)
         assertEquals(ScopeVisionMode.NORMAL, display.scopeLens!!.visionMode)
     }
+
+    @Test
+    fun `parse attachment display mount height and muzzle offset fields`() {
+        val json = """
+        {
+          "model": "tacz:attachment/model/scope_geo",
+          "texture": "tacz:attachment/uv/scope",
+          "show_mount": false,
+          "idle_scope_height_adjust": 0.75,
+          "muzzle_flash_offset": 1.25
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, AttachmentDisplay::class.java)
+
+        assertFalse(display.isShowMount)
+        assertEquals(0.75f, display.idleScopeHeightAdjust, 0.001f)
+        assertEquals(1.25f, display.muzzleFlashOffset, 0.001f)
+    }
+
+    @Test
+    fun `mount height and muzzle offset defaults stay compatible when absent`() {
+        val json = """
+        {
+          "model": "tacz:attachment/model/scope_geo",
+          "texture": "tacz:attachment/uv/scope"
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, AttachmentDisplay::class.java)
+
+        assertTrue(display.isShowMount)
+        assertEquals(0f, display.idleScopeHeightAdjust, 0.001f)
+        assertEquals(0f, display.muzzleFlashOffset, 0.001f)
+    }
 }

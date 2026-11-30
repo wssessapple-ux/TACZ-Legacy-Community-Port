@@ -299,4 +299,56 @@ class GunDisplayParsingTest {
         // 0 out of 80 = 0%
         assertEquals("000%", format.format(0f / 80f))
     }
+
+    @Test
+    fun `parse gun display model fov ads preset and inline ads curves`() {
+        val json = """
+        {
+          "model": "tacz:gun/model/aa12_geo",
+          "texture": "tacz:gun/uv/aa12",
+          "model_fov": 60,
+          "ads_preset": "tacz:renew",
+          "ads_path": {
+            "x": { "start": 0, "end": 1, "ease": "linear", "clamp": false },
+            "y": { "start": 0, "end": 1, "ease": "linear", "clamp": false },
+            "z": { "start": 0, "end": 1, "ease": "linear", "clamp": false },
+            "rotation": { "start": 0, "end": 1, "ease": "linear", "clamp": false }
+          },
+          "ads_fov": {
+            "model": { "start": 0, "end": 1, "ease": "ease_in_expo", "smooth": true },
+            "world": { "start": 0, "end": 1, "ease": "ease_in_expo", "smooth": true }
+          }
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, GunDisplay::class.java)
+
+        assertEquals(60f, display.modelFov, 0.001f)
+        assertEquals(ResourceLocation("tacz", "renew"), display.adsPreset)
+        assertNotNull(display.adsPath)
+        assertNotNull(display.adsPath!!.x)
+        assertEquals("linear", display.adsPath!!.x!!.ease)
+        assertFalse(display.adsPath!!.x!!.isClamp())
+        assertNotNull(display.adsFov)
+        assertNotNull(display.adsFov!!.model)
+        assertEquals("ease_in_expo", display.adsFov!!.model!!.ease)
+        assertTrue(display.adsFov!!.model!!.isSmooth)
+    }
+
+    @Test
+    fun `gun ads fields default to absent when not configured`() {
+        val json = """
+        {
+          "model": "tacz:gun/model/test_geo",
+          "texture": "tacz:gun/uv/test"
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, GunDisplay::class.java)
+
+        assertEquals(70f, display.modelFov, 0.001f)
+        assertNull(display.adsPreset)
+        assertNull(display.adsPath)
+        assertNull(display.adsFov)
+    }
 }
