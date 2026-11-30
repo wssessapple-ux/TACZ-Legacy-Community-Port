@@ -17,11 +17,15 @@ import com.tacz.legacy.client.input.LegacyKeyBindings
 import com.tacz.legacy.client.resource.TACZClientAssetManager
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
 import com.tacz.legacy.common.application.refit.LegacyRefitInventorySlot
+import com.tacz.legacy.common.item.LegacySlotAdapterHelper
+import com.tacz.legacy.common.item.LegacyVariantHelper
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.client.ClientMessageLaserColor
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerFireSelect
 import com.tacz.legacy.common.network.message.client.ClientMessageRefitGun
 import com.tacz.legacy.common.network.message.client.ClientMessageRefitGunCreative
+import com.tacz.legacy.common.network.message.client.ClientMessageSetAttachmentVariant
+import com.tacz.legacy.common.network.message.client.ClientMessageSetSlotAdapter
 import com.tacz.legacy.common.network.message.client.ClientMessageUnloadAttachment
 import com.tacz.legacy.common.resource.TACZAttachmentLaserConfigDefinition
 import com.tacz.legacy.common.resource.TACZAttachmentModifierRegistry
@@ -63,6 +67,8 @@ internal class GunRefitScreen : GuiScreen() {
 
 	private val slotButtons: MutableList<AttachmentSlotButton> = mutableListOf()
 	private val inventoryButtons: MutableList<InventoryAttachmentButton> = mutableListOf()
+	private val variantListButtons: MutableList<VariantListButton> = mutableListOf()
+	private val adapterListButtons: MutableList<AdapterListButton> = mutableListOf()
 	private var pageUpButton: TurnPageButton? = null
 	private var pageDownButton: TurnPageButton? = null
 	private var hueSlider: ColorSliderButton? = null
@@ -80,6 +86,8 @@ internal class GunRefitScreen : GuiScreen() {
 		buttonList.clear()
 		slotButtons.clear()
 		inventoryButtons.clear()
+		variantListButtons.clear()
+		adapterListButtons.clear()
 		pageUpButton = null
 		pageDownButton = null
 		hueSlider = null
@@ -189,6 +197,24 @@ internal class GunRefitScreen : GuiScreen() {
 			in BUTTON_UNLOAD_BASE until BUTTON_UNLOAD_BASE + AttachmentType.values().size -> {
 				val type = AttachmentType.values()[button.id - BUTTON_UNLOAD_BASE]
 				tryUnloadType(type)
+			}
+
+			in BUTTON_VARIANT_BASE until BUTTON_VARIANT_BASE + 1000 -> {
+				val player = currentPlayer() ?: return
+				variantListButtons.firstOrNull { it.id == button.id }?.let { vb ->
+					TACZNetworkHandler.sendToServer(
+						ClientMessageSetAttachmentVariant(player.inventory.currentItem, selectedType, vb.variantId),
+					)
+				}
+			}
+
+			in BUTTON_ADAPTER_BASE until BUTTON_ADAPTER_BASE + 1000 -> {
+				val player = currentPlayer() ?: return
+				adapterListButtons.firstOrNull { it.id == button.id }?.let { ab ->
+					TACZNetworkHandler.sendToServer(
+						ClientMessageSetSlotAdapter(player.inventory.currentItem, selectedType, ab.adapterId),
+					)
+				}
 			}
 			else -> {
 				slotButtons.firstOrNull { it.id == button.id }?.let { slotButton ->
@@ -561,6 +587,8 @@ internal class GunRefitScreen : GuiScreen() {
 		}
 
 		val iGun = currentIGun() ?: return
+		val installed = iGun.getAttachment(currentGunStack(), selectedType)
+		addVariantAndAdapterListButtons(installed)
 		// [0.6.4-REV] 每个"已装配件"的槽位都放卸载 X 按钮（不再只针对 selectedType 单点）：
 		// 之前仅在 selectedType 对应槽装了配件时才创建一个，QA 打开界面默认总览态(NONE)根本看不到卸载 X。
 		slotButtons.forEach { slotButton ->
@@ -584,6 +612,116 @@ internal class GunRefitScreen : GuiScreen() {
 			)
 			inventoryButtons += button
 			addButton(button)
+		}
+	}
+
+	/**
+	 * 变体 / 槽位适配器选择列表（对照上游 addVariantAndAdapterListButtons）。
+	 * 点击后由服务端权威校验，成功或拒绝都经 RefreshRefitScreen 回刷本界面。
+	 */
+	private fun addVariantAndAdapterListButtons(installed: ItemStack) {
+		if (selectedType == AttachmentType.NONE) {
+			return
+		}
+		val gunStack = currentGunStack()
+		val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+
+		val hasAdapters = LegacySlotAdapterHelper.getAvailableSlotAdapters(snapshot, gunStack, selectedType).isNotEmpty()
+		val adapterListX = attachmentColumnLeft() - ADAPTER_LIST_WIDTH - LIST_COLUMN_GAP
+		val variantListX = if (hasAdapters) {
+			adapterListX - ADAPTER_LIST_WIDTH - LIST_COLUMN_GAP
+		} else {
+			attachmentColumnLeft() - ADAPTER_LIST_WIDTH - LIST_COLUMN_GAP
+		}
+
+		val iAttachment = IAttachment.getIAttachmentOrNull(installed)
+		val attachmentId = if (!installed.isEmpty) iAttachment?.getAttachmentId(installed) else null
+
+		// ---- 变体列表（有已装附件才有）----
+		if (!installed.isEmpty && iAttachment != null) {
+			val variants = snapshot.attachmentVariantIndices.entries
+				.filter { TACZGunPackPresentation.attachmentVariantAppliesTo(snapshot, it.key, attachmentId!!) }
+				.sortedBy { it.value.sort }
+			if (variants.isNotEmpty()) {
+				val current = LegacyVariantHelper.getVariant(installed)
+				val defaultLabel = if (current == null) {
+					"> " + I18n.format("gui.tacz.refit.variant_default")
+				} else {
+					I18n.format("gui.tacz.refit.variant_default")
+				}
+				val defaultButton = VariantListButton(
+					BUTTON_VARIANT_BASE + variantListButtons.size,
+					variantListX,
+					attachmentColumnTop(),
+					null,
+					defaultLabel,
+				)
+				variantListButtons += defaultButton
+				addButton(defaultButton)
+				var currentY = attachmentColumnTop() + VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING
+				for ((variantId, definition) in variants) {
+					val name = I18n.format(definition.name)
+					val label = if (variantId == current) "> " + name else name
+					val tooltip = definition.tooltip?.let { listOf(I18n.format(it)) } ?: emptyList()
+					val button = VariantListButton(
+						BUTTON_VARIANT_BASE + variantListButtons.size,
+						variantListX,
+						currentY,
+						variantId,
+						label,
+						tooltip,
+					)
+					variantListButtons += button
+					addButton(button)
+					currentY += VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING
+				}
+			}
+		}
+
+		// ---- 适配器列表（空槽也可装）----
+		val adapters = LegacySlotAdapterHelper.getAvailableSlotAdapters(snapshot, gunStack, selectedType)
+		if (adapters.isEmpty()) {
+			return
+		}
+		val currentAdapter = LegacySlotAdapterHelper.getSelectedAvailableSlotAdapter(snapshot, gunStack, selectedType)
+		var adapterY = attachmentColumnTop()
+		val noneLabel = if (currentAdapter == null) {
+			"> " + I18n.format("gui.tacz.refit.adapter_none")
+		} else {
+			I18n.format("gui.tacz.refit.adapter_none")
+		}
+		val noneButton = AdapterListButton(
+			BUTTON_ADAPTER_BASE + adapterListButtons.size,
+			adapterListX,
+			adapterY,
+			null,
+			noneLabel,
+		)
+		if (attachmentId != null && !LegacySlotAdapterHelper.allowsDirectAttachment(snapshot, gunStack, attachmentId)) {
+			noneButton.enabled = false
+			noneButton.tooltipLines = listOf(I18n.format("gui.tacz.refit.adapter_requires_unload"))
+		}
+		adapterListButtons += noneButton
+		addButton(noneButton)
+		adapterY += VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING
+		for ((adapterId, definition) in adapters) {
+			val name = I18n.format(definition.name)
+			val label = if (adapterId == currentAdapter) "> " + name else name
+			val button = AdapterListButton(
+				BUTTON_ADAPTER_BASE + adapterListButtons.size,
+				adapterListX,
+				adapterY,
+				adapterId,
+				label,
+			)
+			val compatible = attachmentId == null || LegacySlotAdapterHelper.adapterAllowsAttachment(snapshot, definition, attachmentId)
+			if (!compatible) {
+				button.enabled = false
+				button.tooltipLines = listOf(I18n.format("gui.tacz.refit.adapter_requires_unload"))
+			}
+			adapterListButtons += button
+			addButton(button)
+			adapterY += VARIANT_BUTTON_HEIGHT + VARIANT_BUTTON_SPACING
 		}
 	}
 
@@ -1395,7 +1533,7 @@ internal class GunRefitScreen : GuiScreen() {
 		fun contains(mouseX: Int, mouseY: Int): Boolean = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height
 	}
 
-	private inner class RefitFlatButton(
+	private open inner class RefitFlatButton(
 		id: Int,
 		x: Int,
 		y: Int,
@@ -1421,6 +1559,24 @@ internal class GunRefitScreen : GuiScreen() {
 
 		override fun contains(mouseX: Int, mouseY: Int): Boolean = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height
 	}
+
+	private inner class VariantListButton(
+		id: Int,
+		x: Int,
+		y: Int,
+		val variantId: ResourceLocation?,
+		displayString: String,
+		override var tooltipLines: List<String> = emptyList(),
+	) : RefitFlatButton(id, x, y, ADAPTER_LIST_WIDTH, VARIANT_BUTTON_HEIGHT, displayString, tooltipLines)
+
+	private inner class AdapterListButton(
+		id: Int,
+		x: Int,
+		y: Int,
+		val adapterId: ResourceLocation?,
+		displayString: String,
+		override var tooltipLines: List<String> = emptyList(),
+	) : RefitFlatButton(id, x, y, ADAPTER_LIST_WIDTH, VARIANT_BUTTON_HEIGHT, displayString, tooltipLines)
 
 	private inner class UnloadButton(id: Int, x: Int, y: Int) : GuiButton(id, x, y, 8, 8, ""), RefitTooltipButton {
 		override val tooltipLines: List<String> = listOf(I18n.format("tooltip.tacz.refit.unload"))
@@ -1533,9 +1689,15 @@ internal class GunRefitScreen : GuiScreen() {
 		private const val BUTTON_SATURATION_SLIDER: Int = 8
 		private const val BUTTON_SLOT_BASE: Int = 1000
 		private const val BUTTON_INVENTORY_BASE: Int = 2000
+		private const val BUTTON_VARIANT_BASE: Int = 4000
+		private const val BUTTON_ADAPTER_BASE: Int = 5000
 
 		private const val CANDIDATES_PER_PAGE: Int = 8
 		private const val SLOT_SIZE: Int = 18
+		private const val ADAPTER_LIST_WIDTH: Int = 92
+		private const val VARIANT_BUTTON_HEIGHT: Int = 14
+		private const val VARIANT_BUTTON_SPACING: Int = 3
+		private const val LIST_COLUMN_GAP: Int = 10
 		private const val SLOT_ICON_UV_SIZE: Int = 32
 		private const val SLOT_ICON_DRAW_SIZE: Int = 14
 		private const val SLOT_ICON_TEXTURE_WIDTH: Int = SLOT_ICON_UV_SIZE * 7
