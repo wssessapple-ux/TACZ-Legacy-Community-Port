@@ -94,6 +94,11 @@ internal data class ServerConfigValues(
     var eliteArmorToughness: Int = 2,
     var eliteHeadShotCap: Double = 1.4,
     var eliteExplosionResistance: Double = 0.60,
+    var mobKiteMinRange: Double = 3.0,
+    var mobKiteMaxRange: Double = 12.0,
+    var mobStrafeSpeed: Double = 0.8,
+    var mobStrafeSwitchTicks: Int = 14,
+    var mobRetreatSpeed: Double = 1.0,
 )
 
 internal enum class ServerToggleKey(
@@ -448,6 +453,26 @@ internal object LegacyConfigManager {
             server.eliteExplosionResistance = cfg.getFloat(
                 "EliteExplosionResistance", "mob", 0.60f, 0.0f, 1.0f,
                 "Explosion damage multiplier for the elite gun mob. 1.0 = full explosion damage, 0.60 = takes 60%."
+            ).toDouble()
+            server.mobKiteMinRange = cfg.getFloat(
+                "MobKiteMinRange", "mob", 3.0f, 0.5f, 15.0f,
+                "Close-range retreat line (blocks): closer than this the gun mob backs off to keep distance."
+            ).toDouble()
+            server.mobKiteMaxRange = cfg.getFloat(
+                "MobKiteMaxRange", "mob", 12.0f, 1.0f, 30.0f,
+                "Engagement range ceiling (blocks): farther than this the gun mob advances to close in."
+            ).toDouble()
+            server.mobStrafeSpeed = cfg.getFloat(
+                "MobStrafeSpeed", "mob", 0.8f, 0.1f, 2.0f,
+                "Strafe sidestep speed factor while kiting."
+            ).toDouble()
+            server.mobStrafeSwitchTicks = cfg.getInt(
+                "MobStrafeSwitchTicks", "mob", 14, 2, 100,
+                "Ticks between strafe direction switches (20 ticks = 1 second)."
+            )
+            server.mobRetreatSpeed = cfg.getFloat(
+                "MobRetreatSpeed", "mob", 1.0f, 0.1f, 2.0f,
+                "Back-off speed factor when retreating from point-blank range."
             ).toDouble()
             server.enableTableFilter = cfg.getBoolean(
                 "EnableDefaultGunSmithTableFilter", "misc", true,

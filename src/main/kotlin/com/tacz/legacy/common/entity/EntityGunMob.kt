@@ -1,8 +1,10 @@
 package com.tacz.legacy.common.entity
 
+import com.tacz.legacy.api.entity.IGunMobBrain
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.common.config.LegacyConfigManager
+import com.tacz.legacy.common.entity.ai.DefaultGunMobBrain
 import com.tacz.legacy.common.entity.ai.GoalGunAttack
 import com.tacz.legacy.common.item.BlueprintItem
 import com.tacz.legacy.common.item.LegacyItems
@@ -48,6 +50,10 @@ internal class EntityGunMob : EntityMob {
     /** 是否为精英（头目）前代军伍：属性更高，死亡额外掉落高阶制式图纸。 */
     internal var isElite: Boolean = false
         private set
+
+    /** 当前决策层 brain；默认内置战术实现，预留内部替换口（模组内 SPI）。 */
+    internal var brain: IGunMobBrain = DefaultGunMobBrain()
+        internal set
 
     /** 由刷怪蛋/生成流程在 [onInitialSpawn] 之前标记为精英。 */
     internal fun markElite() {
