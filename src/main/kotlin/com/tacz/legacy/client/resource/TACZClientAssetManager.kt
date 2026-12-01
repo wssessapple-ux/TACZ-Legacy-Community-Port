@@ -539,9 +539,24 @@ internal object TACZClientAssetManager {
                 applyAdsPreset(display, id, rawAdsPresets)
                 display.init()
                 gunDisplays[id] = display
-                display.sounds?.forEach { (soundKey, soundId) ->
-                    registerSoundReference(soundId, sourceType = "gun-display", ownerId = id, key = soundKey)
-                    registerSoundReference(soundId, sourceType = "server-sound", ownerId = id, key = soundKey)
+                display.sounds?.forEach { (soundKey, soundData) ->
+                    registerSoundReference(soundData.sound, sourceType = "gun-display", ownerId = id, key = soundKey)
+                    registerSoundReference(soundData.sound, sourceType = "server-sound", ownerId = id, key = soundKey)
+                }
+                // preload_sounds：上游在进入世界时预加载的音效键（sounds 映射的 key）。
+                // 1.12.2 的 OpenAL 后端在资产重载时会预解码 manifest 里的全部音效，
+                // 这里把列表项补登记进 manifest，保证未被其它路径引用时也不会漏预加载；
+                // 同时容忍直接写完整音效 ID（含命名空间）的写法。
+                display.preloadSounds?.forEach { preloadKey ->
+                    val directSoundId = if (preloadKey.contains(':')) {
+                        runCatching { ResourceLocation(preloadKey) }.getOrNull()
+                    } else {
+                        null
+                    }
+                    val soundId = display.sounds?.get(preloadKey)?.sound ?: directSoundId
+                    if (soundId != null) {
+                        registerSoundReference(soundId, sourceType = "gun-display-preload", ownerId = id, key = preloadKey)
+                    }
                 }
             } catch (e: Exception) {
                 TACZLegacy.logger.warn(MARKER, "Failed to parse gun display: {}", id, e)
@@ -591,8 +606,8 @@ internal object TACZClientAssetManager {
                 val display = DISPLAY_GSON.fromJson(def.raw, AttachmentDisplay::class.java)
                 display.init()
                 attachmentDisplays[id] = display
-                display.sounds?.forEach { (soundKey, soundId) ->
-                    registerSoundReference(soundId, sourceType = "attachment-display", ownerId = id, key = soundKey)
+                display.sounds?.forEach { (soundKey, soundData) ->
+                    registerSoundReference(soundData.sound, sourceType = "attachment-display", ownerId = id, key = soundKey)
                 }
             } catch (e: Exception) {
                 TACZLegacy.logger.warn(MARKER, "Failed to parse attachment display: {}", id, e)

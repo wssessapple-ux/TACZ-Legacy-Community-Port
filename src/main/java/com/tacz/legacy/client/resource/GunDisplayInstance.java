@@ -21,6 +21,7 @@ import com.tacz.legacy.client.resource.pojo.display.gun.GunLod;
 import com.tacz.legacy.client.resource.pojo.display.LaserConfig;
 import com.tacz.legacy.client.resource.pojo.display.gun.ShellEjection;
 import com.tacz.legacy.client.resource.pojo.display.gun.GunTransform;
+import com.tacz.legacy.client.resource.pojo.display.SoundData;
 import com.tacz.legacy.client.resource.pojo.display.gun.TextShow;
 import com.tacz.legacy.client.resource.pojo.model.BedrockVersion;
 import com.tacz.legacy.sound.SoundManager;
@@ -46,7 +47,7 @@ public class GunDisplayInstance {
     private @Nullable LodModel lodModel;
     private @Nullable LuaAnimationStateMachine<GunAnimationStateContext> animationStateMachine;
     private @Nullable LuaTable stateMachineParam;
-    private Map<String, ResourceLocation> sounds = Maps.newHashMap();
+    private Map<String, SoundData> sounds = Maps.newHashMap();
     private @Nullable GunTransform transform;
     private @Nullable ShellEjection shellEjection;
     private ResourceLocation modelTexture;
@@ -192,11 +193,11 @@ public class GunDisplayInstance {
     }
 
     private void checkSounds(GunDisplay display) {
-        Map<String, ResourceLocation> soundMaps = display.getSounds();
+        Map<String, SoundData> soundMaps = display.getSounds();
         if (soundMaps != null && !soundMaps.isEmpty()) {
-            soundMaps.putIfAbsent(SoundManager.HEAD_HIT_SOUND, new ResourceLocation(TACZLegacy.MOD_ID, SoundManager.HEAD_HIT_SOUND));
-            soundMaps.putIfAbsent(SoundManager.FLESH_HIT_SOUND, new ResourceLocation(TACZLegacy.MOD_ID, SoundManager.FLESH_HIT_SOUND));
-            soundMaps.putIfAbsent(SoundManager.KILL_SOUND, new ResourceLocation(TACZLegacy.MOD_ID, SoundManager.KILL_SOUND));
+            soundMaps.putIfAbsent(SoundManager.HEAD_HIT_SOUND, SoundData.of(new ResourceLocation(TACZLegacy.MOD_ID, SoundManager.HEAD_HIT_SOUND)));
+            soundMaps.putIfAbsent(SoundManager.FLESH_HIT_SOUND, SoundData.of(new ResourceLocation(TACZLegacy.MOD_ID, SoundManager.FLESH_HIT_SOUND)));
+            soundMaps.putIfAbsent(SoundManager.KILL_SOUND, SoundData.of(new ResourceLocation(TACZLegacy.MOD_ID, SoundManager.KILL_SOUND)));
             sounds.putAll(soundMaps);
         }
     }
@@ -270,11 +271,11 @@ public class GunDisplayInstance {
     }
 
     @Nullable
-    public ResourceLocation getSound(String name) {
+    public SoundData getSound(String name) {
         return sounds.get(name);
     }
 
-    public Map<String, ResourceLocation> getSounds() {
+    public Map<String, SoundData> getSounds() {
         return sounds;
     }
 

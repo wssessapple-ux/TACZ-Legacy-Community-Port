@@ -5,6 +5,7 @@ import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import com.tacz.legacy.api.item.gun.FireMode;
 import com.tacz.legacy.client.resource.pojo.display.LaserConfig;
+import com.tacz.legacy.client.resource.pojo.display.SoundData;
 import net.minecraft.util.ResourceLocation;
 
 import javax.annotation.Nullable;
@@ -86,7 +87,7 @@ public class GunDisplay {
     private boolean playerAnimator3rdFixedHand = false;
     @Nullable
     @SerializedName("sounds")
-    private Map<String, ResourceLocation> sounds;
+    private Map<String, SoundData> sounds;
     @Nullable
     @SerializedName("transform")
     private GunTransform transform;
@@ -214,7 +215,7 @@ public class GunDisplay {
     }
 
     @Nullable
-    public Map<String, ResourceLocation> getSounds() {
+    public Map<String, SoundData> getSounds() {
         return sounds;
     }
 

@@ -89,8 +89,35 @@ class GunDisplayParsingTest {
         val display = gson.fromJson(json, GunDisplay::class.java)
         assertNotNull(display.sounds)
         assertEquals(2, display.sounds!!.size)
-        assertEquals(ResourceLocation("tacz", "gun/sound/test_shoot"), display.sounds!!["shoot"])
-        assertEquals(ResourceLocation("tacz", "gun/sound/test_reload"), display.sounds!!["reload_norm"])
+        assertEquals(ResourceLocation("tacz", "gun/sound/test_shoot"), display.sounds!!["shoot"]?.sound)
+        assertEquals(ResourceLocation("tacz", "gun/sound/test_reload"), display.sounds!!["reload_norm"]?.sound)
+    }
+
+    @Test
+    fun `parse gun display sounds as SoundData object form`() {
+        val json = """
+        {
+          "model": "tacz:gun/model/test_geo",
+          "texture": "tacz:gun/uv/test",
+          "sounds": {
+            "shoot": {
+              "id": "tacz:gun/sound/test_shoot",
+              "volume": 0.75,
+              "pitch": 1.05,
+              "volume_random_range": 0.1,
+              "pitch_random_range": 0.05
+            }
+          }
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, GunDisplay::class.java)
+        val sound = display.sounds!!["shoot"]!!
+        assertEquals(ResourceLocation("tacz", "gun/sound/test_shoot"), sound.sound)
+        assertEquals(0.75f, sound.volume!!, 0.001f)
+        assertEquals(1.05f, sound.pitch!!, 0.001f)
+        assertEquals(0.1f, sound.volumeRandomRange, 0.001f)
+        assertEquals(0.05f, sound.pitchRandomRange, 0.001f)
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.tacz.legacy.client.resource.pojo.display.attachment;
 import com.google.common.collect.Maps;
 import com.google.gson.annotations.SerializedName;
 import com.tacz.legacy.client.resource.pojo.display.LaserConfig;
+import com.tacz.legacy.client.resource.pojo.display.SoundData;
 import com.tacz.legacy.client.resource.pojo.display.gun.TextShow;
 import net.minecraft.util.ResourceLocation;
 
@@ -64,7 +65,7 @@ public class AttachmentDisplay {
 
     @Nullable
     @SerializedName("sounds")
-    private Map<String, ResourceLocation> sounds;
+    private Map<String, SoundData> sounds;
 
     @Nullable
     @SerializedName("laser")
@@ -185,7 +186,7 @@ public class AttachmentDisplay {
     }
 
     @Nullable
-    public Map<String, ResourceLocation> getSounds() {
+    public Map<String, SoundData> getSounds() {
         return sounds;
     }
 
