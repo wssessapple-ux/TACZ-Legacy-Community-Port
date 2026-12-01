@@ -222,6 +222,8 @@ internal data class TACZLoadedPack(
     val meta: TACZPackMeta,
     val sourceFile: File,
     val infoByNamespace: Map<String, TACZPackInfo>,
+    /** 可下发给远程客户端的原始文件（路径 -> UTF-8 文本）；范围见 [TACZPackTransport.isSyncable]。 */
+    val rawFiles: Map<String, String> = emptyMap(),
 )
 
 internal data class TACZLoadedGun(
@@ -647,11 +649,23 @@ internal object TACZGunPackScanner {
         val validCandidates = entries.filter {
             it.isDirectory || (it.isFile && it.name.lowercase(Locale.ROOT).endsWith(".zip"))
         }
+        // 服务端同步下来的远程包：本地同名包按"本地兜底、远程同路径覆盖"合并；本地没有的走内存源解析。
+        val remotePacks = TACZRemotePackStore.snapshot()
+        val remoteByKey = remotePacks.entries.associate { packKeyOf(it.key) to it.value }
+        val localPackKeys = validCandidates.map { packKeyOf(it.name) }.toHashSet()
+        val tasks: List<() -> PackParseResult> = buildList {
+            validCandidates.forEach { candidate ->
+                add { scanCandidate(candidate, remoteByKey[packKeyOf(candidate.name)]) }
+            }
+            remotePacks.entries
+                .filter { packKeyOf(it.key) !in localPackKeys }
+                .forEach { (packName, entryMap) -> add { scanRemotePack(packName, entryMap) } }
+        }
         val poolSize = minOf(Runtime.getRuntime().availableProcessors(), MAX_SCAN_THREADS).coerceAtLeast(1)
         val executor = Executors.newFixedThreadPool(poolSize)
         try {
-            val futures = validCandidates.map { candidate ->
-                executor.submit<PackParseResult> { scanCandidate(candidate) }
+            val futures = tasks.map { task ->
+                executor.submit<PackParseResult> { task() }
             }
             futures.forEach { future ->
                 runCatching { future.get() }
@@ -743,19 +757,29 @@ internal object TACZGunPackScanner {
      * 在调用方工作线程内解析单个枪包，产物隔离在 [PackParseResult] 中，返回后由主线程按序合并。
      * 整包异常收敛进 result.issues，不影响其他枪包。
      */
-    private fun scanCandidate(candidate: File): PackParseResult {
+    private fun scanCandidate(candidate: File, remoteOverride: Map<String, String>?): PackParseResult {
         val result = PackParseResult()
         if (!candidate.isDirectory && !(candidate.isFile && candidate.name.lowercase(Locale.ROOT).endsWith(".zip"))) {
             return result
         }
         runCatching {
             when {
-                candidate.isDirectory -> TACZDirectoryPackSource(candidate).use { source ->
-                    loadPack(source, candidate, result)
+                candidate.isDirectory -> TACZDirectoryPackSource(candidate).use { local ->
+                    val source: TACZPackSource = if (remoteOverride.isNullOrEmpty()) {
+                        local
+                    } else {
+                        TACZOverlayPackSource(local, remoteOverride)
+                    }
+                    source.use { loadPack(it, candidate.name, result) }
                 }
                 else -> ZipFile(candidate).use { zipFile ->
-                    TACZZipPackSource(candidate, zipFile).use { source ->
-                        loadPack(source, candidate, result)
+                    TACZZipPackSource(candidate, zipFile).use { local ->
+                        val source: TACZPackSource = if (remoteOverride.isNullOrEmpty()) {
+                            local
+                        } else {
+                            TACZOverlayPackSource(local, remoteOverride)
+                        }
+                        source.use { loadPack(it, candidate.name, result) }
                     }
                 }
             }
@@ -766,27 +790,51 @@ internal object TACZGunPackScanner {
         return result
     }
 
+    /** 解析服务端同步下来的内存包（本地无同名目录/zip 时走此分支）。 */
+    private fun scanRemotePack(packName: String, entries: Map<String, String>): PackParseResult {
+        val result = PackParseResult()
+        runCatching {
+            TACZMemoryPackSource(entries).use { loadPack(it, packName, result) }
+        }.onFailure { throwable ->
+            TACZLegacy.logger.warn("[GunPackRuntime] Skipping remote pack {} due to load failure.", packName, throwable)
+            result.issues += "Remote pack $packName skipped because it could not be read safely (${throwable.message ?: throwable.javaClass.simpleName})."
+        }
+        return result
+    }
+
     private fun loadPack(
         source: TACZPackSource,
-        candidate: File,
+        displayName: String,
         result: PackParseResult,
     ): Unit {
         val packMetaText = source.readText("gunpack.meta.json") ?: return
         val meta = runCatching { TACZJson.fromJson(packMetaText, TACZPackMeta::class.java) }.getOrElse { throwable ->
-            result.issues += "Failed to read gunpack meta from ${candidate.name}: ${throwable.message}"
+            result.issues += "Failed to read gunpack meta from $displayName: ${throwable.message}"
             return
         }
         if (meta.name.isBlank()) {
-            result.issues += "Pack ${candidate.name} has empty namespace in gunpack.meta.json."
+            result.issues += "Pack $displayName has empty namespace in gunpack.meta.json."
             return
         }
         if (!TACZPackDependencyChecker.allMatch(meta.dependencies)) {
-            result.issues += "Pack ${candidate.name} skipped because dependency version check failed."
+            result.issues += "Pack $displayName skipped because dependency version check failed."
             return
         }
 
         val packInfoByNamespace = LinkedHashMap<String, TACZPackInfo>()
-        source.listEntries().forEach { entryName ->
+        val allEntries = source.listEntries().toList()
+        // 把可下发的原始文件随包留在快照里；用同一个 source 读，保证"下发的"与"解析的"同源字节。
+        val syncableFiles = LinkedHashMap<String, String>()
+        allEntries.forEach { entryName ->
+            if (!TACZPackTransport.isSyncable(entryName)) return@forEach
+            val text = runCatching { source.readText(entryName) }.getOrNull()
+            if (text == null) {
+                result.issues += "Pack $displayName: cannot read syncable file '$entryName'; it will not be sent to clients."
+            } else {
+                syncableFiles[entryName] = text
+            }
+        }
+        allEntries.forEach { entryName ->
             try {
                 when {
                     entryName == "gunpack.meta.json" -> Unit
@@ -936,11 +984,16 @@ internal object TACZGunPackScanner {
                     }
                 }
             } catch (throwable: Throwable) {
-                result.issues += "Failed to parse ${candidate.name}:$entryName (${throwable.message})"
+                result.issues += "Failed to parse $displayName:$entryName (${throwable.message})"
             }
         }
 
-        result.packs[candidate.name] = TACZLoadedPack(meta = meta, sourceFile = candidate, infoByNamespace = packInfoByNamespace)
+        result.packs[displayName] = TACZLoadedPack(
+            meta = meta,
+            sourceFile = File(displayName),
+            infoByNamespace = packInfoByNamespace,
+            rawFiles = syncableFiles,
+        )
     }
 
     /**
@@ -1376,6 +1429,74 @@ private object TACZPackDependencyChecker {
             VersionParser.satisfies(expected, currentVersion)
         }.getOrDefault(false)
     }
+}
+
+/**
+ * 哪些包内文件要下发给远程客户端。判据是"客户端缺了它会不会坏"，而不是体积：
+ * - `data/` 子树（json/lua）与 `gunpack.meta.json`：数值、索引、脚本；
+ * - `assets/<ns>/display/` 下的 json：显示定义，缺了枪不可见、无声；
+ * - `assets/<ns>/lang/` 与 `gunpack_info.json`：名称/描述；
+ * - 贴图/模型/声音（二进制、体积大）仍由客户端本地包提供（上游架构）；
+ * - `tacz_loot_injectors` 不下发：注入只在服务端生效，客户端拿到是死数据。
+ */
+internal object TACZPackTransport {
+    fun isSyncable(path: String): Boolean {
+        if (path == "gunpack.meta.json") return true
+        if (path.contains("/tacz_loot_injectors/")) return false
+        if (path.startsWith("assets/") && path.endsWith(".json") &&
+            (path.contains("/display/") || path.contains("/lang/") || path.endsWith("/gunpack_info.json"))
+        ) return true
+        if (path.startsWith("assets/") && path.contains("/lang/") && path.endsWith(".lang")) return true
+        if (path.startsWith("assets/") && path.contains("/scripts/") && path.endsWith(".lua")) return true
+        if (path.startsWith("data/") && (path.endsWith(".json") || path.endsWith(".lua"))) return true
+        return false
+    }
+}
+
+/**
+ * 服务端同步下来的枪包（内存源）。多人环境由专用服通过网络下发，客户端无需本地安装即可获得一致数据。
+ * 扫描时远程包优先于同名本地目录；本地承担模型/贴图等资源兜底。
+ */
+internal object TACZRemotePackStore {
+    @Volatile
+    private var packs: Map<String, Map<String, String>> = emptyMap()
+
+    fun snapshot(): Map<String, Map<String, String>> = packs
+
+    fun update(newPacks: Map<String, Map<String, String>>) {
+        packs = newPacks
+    }
+
+    fun clear() {
+        packs = emptyMap()
+    }
+}
+
+/** 包名归一化：压缩包与解压目录视为同名（`foo.zip` / `foo`）。 */
+internal fun packKeyOf(name: String): String =
+    name.lowercase(Locale.ROOT).removeSuffix(".zip")
+
+private class TACZMemoryPackSource(
+    private val entries: Map<String, String>,
+) : TACZPackSource {
+    override fun listEntries(): Sequence<String> = entries.keys.asSequence().sorted()
+    override fun readText(path: String): String? = entries[path]
+}
+
+/**
+ * 本地完整包 + 服务端同步内容的叠加视图：注册集合只认服务端下发的路径（服务端权威），
+ * 本地只作为同路径读取兜底；远程未覆盖的本地资源（模型/贴图）仍由本地磁盘提供。
+ */
+private class TACZOverlayPackSource(
+    private val local: TACZPackSource,
+    private val override: Map<String, String>,
+) : TACZPackSource {
+    override fun listEntries(): Sequence<String> =
+        (override.keys.asSequence() + local.listEntries()).distinct().sorted()
+
+    override fun readText(path: String): String? = override[path] ?: local.readText(path)
+
+    override fun close(): Unit = local.close()
 }
 
 private interface TACZPackSource : AutoCloseable {
