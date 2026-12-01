@@ -107,9 +107,9 @@ internal object TACZClientAssetManager {
     /** Parsed block display data keyed by display ResourceLocation. */
     private val blockDisplays = LinkedHashMap<ResourceLocation, BlockDisplay>()
 
-    /** Loaded bedrock model data keyed by model ResourceLocation. */
+    /** Loaded bedrock model data keyed by model ResourceLocation; null means "tried and missing/invalid", so a bad model is not reparsed every frame. */
     data class ModelData(val pojo: BedrockModelPOJO, val version: BedrockVersion)
-    private val models = LinkedHashMap<ResourceLocation, ModelData>()
+    private val models = LinkedHashMap<ResourceLocation, ModelData?>()
 
     data class ShellRenderAsset(val model: BedrockAmmoModel, val textureLocation: ResourceLocation)
 
@@ -150,7 +150,7 @@ internal object TACZClientAssetManager {
     private val luaLibraries: List<LuaLibrary> = listOf(LuaAnimationConstant(), LuaGunAnimationConstant())
 
     /** Cached GunDisplayInstance objects, keyed by display ResourceLocation. */
-    private val gunDisplayInstances = LinkedHashMap<ResourceLocation, GunDisplayInstance>()
+    private val gunDisplayInstances = LinkedHashMap<ResourceLocation, GunDisplayInstance?>()
 
     /** Cached ClientAttachmentIndex objects, keyed by attachment ResourceLocation. */
     private val attachmentIndices = LinkedHashMap<ResourceLocation, ClientAttachmentIndex>()
@@ -172,7 +172,19 @@ internal object TACZClientAssetManager {
     fun getAmmoDisplay(id: ResourceLocation): AmmoDisplay? = ammoDisplays[id]
     fun getAttachmentDisplay(id: ResourceLocation): AttachmentDisplay? = attachmentDisplays[id]
     fun getBlockDisplay(id: ResourceLocation): BlockDisplay? = blockDisplays[id]
-    fun getModel(id: ResourceLocation): ModelData? = models[id]
+    /**
+     * Lazily resolve and cache a bedrock model. Falls back to classpath, then
+     * to opened gun packs (directory / zip). Returns null when no `.json` exists
+     * or the model parses empty; the null result is cached so a bad model is not
+     * reparsed every frame.
+     */
+    fun getModel(id: ResourceLocation): ModelData? {
+        models[id]?.let { return it }
+        if (models.containsKey(id)) return null
+        val model = obtainBedrockModel(id)
+        models[id] = model
+        return model
+    }
     fun getTextureLocation(id: ResourceLocation): ResourceLocation? = textures[id]
     fun getGuiSlotTextureLocation(id: ResourceLocation): ResourceLocation? = guiSlotTextures[id]
     fun getAnimationFile(id: ResourceLocation): BedrockAnimationFile? = animations[id]
@@ -204,7 +216,21 @@ internal object TACZClientAssetManager {
         return mesh
     }
     fun getScript(id: ResourceLocation): LuaTable? = scripts[id]
-    fun getGunDisplayInstance(displayId: ResourceLocation): GunDisplayInstance? = gunDisplayInstances[displayId]
+    /**
+     * Lazily build and cache the [GunDisplayInstance] for a display on first access.
+     * The instance (and its model/animation/script binding) is constructed the
+     * first time a renderer asks for it, so guns never shown/held this session are
+     * not built or parsed during init. A null result is cached to avoid rebuilding
+     * every frame.
+     */
+    fun getGunDisplayInstance(displayId: ResourceLocation): GunDisplayInstance? {
+        gunDisplayInstances[displayId]?.let { return it }
+        if (gunDisplayInstances.containsKey(displayId)) return null
+        val display = gunDisplays[displayId]
+        val instance = display?.let { GunDisplayInstance.create(it, this) }
+        gunDisplayInstances[displayId] = instance
+        return instance
+    }
     fun getAttachmentIndex(attachmentId: ResourceLocation): ClientAttachmentIndex? = attachmentIndices[attachmentId]
     fun getAttachmentVariantDisplay(id: ResourceLocation): AttachmentDisplay? = attachmentVariantDisplays[id]
     fun getSlotAdapterDisplay(id: ResourceLocation): AttachmentDisplay? = slotAdapterDisplays[id]
@@ -331,11 +357,13 @@ internal object TACZClientAssetManager {
             allScripts.addAll(enumeratePackScriptIds(pack.sourceFile))
         }
 
-        // Load assets from each pack
+        // 模型改为首次访问懒解析（getter 内按需定位 classpath/枪包），init 期不再全量预热；
+        // 贴图需在主线程注册 GL 纹理、动画绑定音频引用登记、脚本需 require 依赖重试，仍在本期全量加载。
+        val preloadModels = emptySet<ResourceLocation>()
         for (pack in snapshot.packs.values) {
-            loadAssetsFromPack(pack.sourceFile, loadPlan.models, loadPlan.textures, loadPlan.animations, allScripts)
+            loadAssetsFromPack(pack.sourceFile, preloadModels, loadPlan.textures, loadPlan.animations, allScripts)
         }
-        loadAssetsFromClasspath(loadPlan.models, loadPlan.textures, loadPlan.animations, allScripts)
+        loadAssetsFromClasspath(preloadModels, loadPlan.textures, loadPlan.animations, allScripts)
 
         // Resolve scripts with dependency-aware retry (scripts use require() to reference each other)
         resolveAllScripts()
@@ -355,12 +383,11 @@ internal object TACZClientAssetManager {
 
         val totalDisplays = gunDisplays.size + ammoDisplays.size + attachmentDisplays.size + blockDisplays.size
         TACZLegacy.logger.info(MARKER,
-            "Client assets reloaded: {} displays (gun={}, ammo={}, attach={}, block={}), {} models, {} textures, {} animations (bedrock={}, gltf={}), {} scripts",
+            "Client assets reloaded: {} displays (gun={}, ammo={}, attach={}, block={}), {} textures, {} animations (bedrock={}, gltf={}), {} scripts (bedrock models lazy on first render)",
             totalDisplays, gunDisplays.size, ammoDisplays.size, attachmentDisplays.size, blockDisplays.size,
-            models.size, textures.size, animations.size + gltfAnimations.size, animations.size, gltfAnimations.size, scripts.size)
+            textures.size, animations.size + gltfAnimations.size, animations.size, gltfAnimations.size, scripts.size)
 
-        // Build GunDisplayInstance for each gun display
-        buildGunDisplayInstances()
+        // GunDisplayInstance 改为首次渲染访问时懒建，init 期不再遍历构造。
 
         // 第三人称玩家动画：把 display 引用的 player_animator 文件喂给 PlayerAnimator（装了才生效）
         PlayerAnimatorCompat.reload(snapshot)
@@ -424,20 +451,6 @@ internal object TACZClientAssetManager {
         }
     }
 
-    private fun buildGunDisplayInstances() {
-        for ((displayId, display) in gunDisplays) {
-            try {
-                val instance = GunDisplayInstance.create(display, this)
-                if (instance != null) {
-                    gunDisplayInstances[displayId] = instance
-                }
-            } catch (e: Exception) {
-                TACZLegacy.logger.warn(MARKER, "Failed to build GunDisplayInstance for {}: {}", displayId, e.message)
-            }
-        }
-        TACZLegacy.logger.info(MARKER, "Built {} gun display instances", gunDisplayInstances.size)
-    }
-
     fun clear() {
         // Unregister dynamic textures
         val textureManager = Minecraft.getMinecraft().textureManager
@@ -494,7 +507,7 @@ internal object TACZClientAssetManager {
         val shellDisplay = display.shellDisplay ?: return null
         val modelLocation = shellDisplay.modelLocation ?: return null
         val textureLocation = shellDisplay.modelTexture?.let(::getTextureLocation) ?: return null
-        val modelData = models[modelLocation] ?: return null
+        val modelData = getModel(modelLocation) ?: return null
         return ShellRenderAsset(
             model = BedrockAmmoModel(modelData.pojo, modelData.version),
             textureLocation = textureLocation,
@@ -877,15 +890,38 @@ internal object TACZClientAssetManager {
 
     // ------ Model parsing ------
 
-    private fun loadModelFromJson(id: ResourceLocation, json: String) {
+    private fun parseBedrockModelJson(id: ResourceLocation, json: String): ModelData? {
         val reader = JsonReader(StringReader(json))
         reader.isLenient = true
         val pojo = MODEL_GSON.fromJson<BedrockModelPOJO>(reader, BedrockModelPOJO::class.java)
         val version = BedrockVersion.fromPojo(pojo) ?: run {
             TACZLegacy.logger.warn(MARKER, "Unknown bedrock format version in model {}: {}", id, pojo.formatVersion)
-            return
+            return null
         }
-        models[id] = ModelData(pojo, version)
+        return ModelData(pojo, version)
+    }
+
+    /**
+     * Lazily resolve a bedrock model from classpath, then opened gun packs (directory / zip).
+     * Returns null when no `.json` exists or the model parses empty.
+     */
+    private fun obtainBedrockModel(id: ResourceLocation): ModelData? {
+        val modelPath = "geo_models/${id.path}.json"
+        val stream = openClasspathResource("assets/${id.namespace}/$modelPath")
+            ?: openPackAsset(ResourceLocation(id.namespace, modelPath))
+        stream ?: return null
+        return try {
+            val json = stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            parseBedrockModelJson(id, json)
+        } catch (e: Exception) {
+            TACZLegacy.logger.warn(MARKER, "Failed to parse bedrock model {}: {}", id, e.message)
+            null
+        }
+    }
+
+    /** 预热路径遗留入口：解析并写入模型缓存；懒加载路径走 [obtainBedrockModel]。 */
+    private fun loadModelFromJson(id: ResourceLocation, json: String) {
+        parseBedrockModelJson(id, json)?.let { models[id] = it }
     }
 
     // ------ Texture loading ------
