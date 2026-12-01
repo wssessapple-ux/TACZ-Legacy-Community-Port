@@ -1,6 +1,7 @@
 package com.tacz.legacy.client.resource.pojo.display.gun
 
 import com.google.gson.GsonBuilder
+import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.client.resource.serialize.Vector3fSerializer
 import net.minecraft.util.ResourceLocation
 import org.joml.Vector3f
@@ -334,6 +335,54 @@ class GunDisplayParsingTest {
         assertNotNull(display.adsFov!!.model)
         assertTrue(display.adsFov!!.model!!.isValid())
         assertTrue(display.adsFov!!.model!!.isSmooth)
+    }
+
+    @Test
+    fun `parse 120 show controllable transparency fields`() {
+        val json = """
+        {
+          "model": "tacz:gun/model/test_geo",
+          "texture": "tacz:gun/uv/test",
+          "damage_style": "total",
+          "preload_sounds": ["shoot", "reload_norm"],
+          "offhand_show": { "pos": [-2, 20, 4], "rotate": [0, 0, -30], "scale": [0.6, 0.6, 0.6] },
+          "hotbar_show": { "0": { "pos": [-1, 18, 3], "rotate": [0, 0, -30], "scale": [0.5, 0.5, 0.5] } },
+          "controllable": { "semi": { "low_frequency": 0.3, "high_frequency": 0.6, "time": 90 } },
+          "enable_transparency": true
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, GunDisplay::class.java)
+
+        assertEquals(DamageStyle.TOTAL, display.damageStyle)
+        assertNotNull(display.preloadSounds)
+        assertEquals(2, display.preloadSounds!!.size)
+        assertTrue(display.preloadSounds!!.contains("shoot"))
+
+        assertTrue(display.offhandShow.isVisible)
+        assertEquals(-2f, display.offhandShow.pos.x(), 0.001f)
+
+        assertNotNull(display.hotbarShow)
+        assertEquals(1, display.hotbarShow!!.size)
+
+        assertTrue(display.controllableData.containsKey(FireMode.SEMI))
+        assertEquals(0.3f, display.controllableData[FireMode.SEMI]!!.lowFrequency, 0.001f)
+
+        assertTrue(display.enablesTransparency())
+    }
+
+    @Test
+    fun `offhand_show boolean shorthand hides offhand model`() {
+        val json = """
+        {
+          "model": "tacz:gun/model/test_geo",
+          "texture": "tacz:gun/uv/test",
+          "offhand_show": false
+        }
+        """.trimIndent()
+
+        val display = gson.fromJson(json, GunDisplay::class.java)
+        assertFalse(display.offhandShow.isVisible)
     }
 
     @Test

@@ -1,11 +1,15 @@
 package com.tacz.legacy.client.resource.pojo.display.gun;
 
 import com.google.common.collect.Maps;
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
+import com.tacz.legacy.api.item.gun.FireMode;
 import com.tacz.legacy.client.resource.pojo.display.LaserConfig;
 import net.minecraft.util.ResourceLocation;
 
 import javax.annotation.Nullable;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -104,6 +108,39 @@ public class GunDisplay {
     private AmmoCountStyle ammoCountStyle = AmmoCountStyle.NORMAL;
     @SerializedName("text_show")
     private Map<String, TextShow> textShows = Maps.newHashMap();
+
+    /**
+     * 伤害数字的统计方式（total / per_projectile）。1.12.2 移植层没有伤害数字渲染路径，
+     * 字段仅解析保留，语义默认为 PER_PROJECTILE。
+     */
+    @SerializedName("damage_style")
+    private DamageStyle damageStyle = DamageStyle.PER_PROJECTILE;
+
+    /** 进入世界时需要预加载的音效键（{@code sounds} 中的键名）；音效预登记并入后续音效档。 */
+    @Nullable
+    @SerializedName("preload_sounds")
+    private List<String> preloadSounds;
+
+    /**
+     * 副手枪械显示参数。上游是 {@code {pos, rotate, scale}} 对象；
+     * 本移植额外接受布尔简写 {@code false} 用于关闭副手渲染。
+     */
+    @SerializedName("offhand_show")
+    private LayerGunShow offhandShow = new LayerGunShow();
+
+    /** 快捷栏枪械显示参数（键为快捷栏索引）；1.12.2 无 HUD 3D 图层路径，字段仅解析保留。 */
+    @Nullable
+    @SerializedName("hotbar_show")
+    private Map<String, LayerGunShow> hotbarShow;
+
+    /** 手柄震动参数（按开火模式索引）；1.12.2 无手柄震动 API，字段仅解析保留。 */
+    @JsonAdapter(ControllableData.MapDeserializer.class)
+    @SerializedName("controllable")
+    private EnumMap<FireMode, ControllableData> controllableData = Maps.newEnumMap(FireMode.class);
+
+    /** 是否使用半透明混合模式渲染枪模型；渲染接入留待后续渲染档。 */
+    @SerializedName("enable_transparency")
+    private boolean enableTransparency = false;
 
     public String getModelType() {
         return modelType;
@@ -255,7 +292,34 @@ public class GunDisplay {
     }
 
     public Map<String, TextShow> getTextShows() {
-        return textShows;
+        return textShows != null ? textShows : Maps.newHashMap();
+    }
+
+    public DamageStyle getDamageStyle() {
+        // 显式写 "damage_style": null 时 Gson 会覆盖初始值，兜底回默认档。
+        return damageStyle != null ? damageStyle : DamageStyle.PER_PROJECTILE;
+    }
+
+    @Nullable
+    public List<String> getPreloadSounds() {
+        return preloadSounds;
+    }
+
+    public LayerGunShow getOffhandShow() {
+        return offhandShow != null ? offhandShow : new LayerGunShow();
+    }
+
+    @Nullable
+    public Map<String, LayerGunShow> getHotbarShow() {
+        return hotbarShow;
+    }
+
+    public EnumMap<FireMode, ControllableData> getControllableData() {
+        return controllableData != null ? controllableData : Maps.newEnumMap(FireMode.class);
+    }
+
+    public boolean enablesTransparency() {
+        return enableTransparency;
     }
 
     /**
