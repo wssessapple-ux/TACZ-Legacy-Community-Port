@@ -62,6 +62,7 @@ public object TACZNetworkHandler {
         registerS2C(ServerMessageFpvControlState.Handler::class.java, ServerMessageFpvControlState::class.java)
         registerS2C(ServerMessageFpvReturnState.Handler::class.java, ServerMessageFpvReturnState::class.java)
         registerS2C(ServerMessageAlbumSync.Handler::class.java, ServerMessageAlbumSync::class.java)
+        registerS2C(ServerMessageBulletHitBlock.Handler::class.java, ServerMessageBulletHitBlock::class.java)
     }
 
     /**

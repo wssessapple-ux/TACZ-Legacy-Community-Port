@@ -10,7 +10,7 @@ import net.minecraftforge.fml.relauncher.SideOnly
 
 @SideOnly(Side.CLIENT)
 internal object LegacyParticleFactoryRegistry {
-    private const val BULLET_HOLE_ID: Int = 2001
+    internal const val BULLET_HOLE_ID: Int = 2001
 
     internal fun register(): Unit {
         Minecraft.getMinecraft().effectRenderer.registerParticle(BULLET_HOLE_ID, BulletHoleParticleFactory())

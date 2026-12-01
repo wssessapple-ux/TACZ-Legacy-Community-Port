@@ -16,6 +16,7 @@ import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.KillFeedCategory
 import com.tacz.legacy.common.network.message.event.KillStreakTracker
+import com.tacz.legacy.common.network.message.event.ServerMessageBulletHitBlock
 import com.tacz.legacy.common.network.message.event.ServerMessageGunHurt
 import com.tacz.legacy.common.network.message.event.ServerMessageGunKill
 import io.netty.buffer.ByteBuf
@@ -516,6 +517,19 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
                     if (world.isAirBlock(pos) && LegacyConfigManager.common.igniteBlock) {
                         world.setBlockState(pos, Blocks.FIRE.defaultState)
                     }
+                }
+                val hitBlockPos = result.blockPos
+                val hitSide = result.sideHit
+                if (hitBlockPos != null && hitSide != null) {
+                    val feedback = ServerMessageBulletHitBlock(
+                        hitBlockPos,
+                        hitSide,
+                        hitPos.x,
+                        hitPos.y,
+                        hitPos.z,
+                        igniteBlock,
+                    )
+                    TACZNetworkHandler.sendToTrackingEntity(feedback, this)
                 }
                 setDead()
             }
