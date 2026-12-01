@@ -14,6 +14,7 @@ import com.tacz.legacy.client.model.functional.BeamRenderer;
 import com.tacz.legacy.client.model.functional.LeftHandRender;
 import com.tacz.legacy.client.model.functional.MuzzleFlashRender;
 import com.tacz.legacy.client.model.functional.RightHandRender;
+import com.tacz.legacy.client.model.functional.RangefinderImpactPredictionRender;
 import com.tacz.legacy.client.model.functional.ShellRender;
 import com.tacz.legacy.client.model.functional.TextShowRender;
 import com.tacz.legacy.client.resource.pojo.display.gun.ShellEjection;
@@ -192,6 +193,12 @@ public class BedrockGunModel extends BedrockAnimatedModel {
     public void setTextShowList(Map<String, TextShow> textShowList) {
         textShowList.forEach((name, textShow) ->
                 this.setFunctionalRenderer(name, bedrockPart -> new TextShowRender(this, textShow, currentGunItem)));
+        // 只有 text_show 显式配置 rangefinder 且模型含预测节点时才注册。
+        boolean hasRangefinder = textShowList.values().stream().anyMatch(textShow -> textShow.getRangefinder() != null);
+        if (hasRangefinder && getNode(GunModelConstant.RANGEFINDER_IMPACT_PREDICTION_NODE) != null) {
+            this.setFunctionalRenderer(GunModelConstant.RANGEFINDER_IMPACT_PREDICTION_NODE,
+                    bedrockPart -> new RangefinderImpactPredictionRender(this));
+        }
     }
 
     private void allAttachmentRender() {

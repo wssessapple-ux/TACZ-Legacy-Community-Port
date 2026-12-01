@@ -64,6 +64,8 @@ public final class GunModelConstant {
     public static final String REFIT_VIEW_SUFFIX = "_view";
     /** 根组 */
     public static final String ROOT_NODE = "root";
+    /** 测距仪弹道预测准星定位组（上游 rangefinder_impact_prediction_pos） */
+    public static final String RANGEFINDER_IMPACT_PREDICTION_NODE = "rangefinder_impact_prediction_pos";
 
     private GunModelConstant() {}
 }

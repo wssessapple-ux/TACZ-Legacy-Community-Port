@@ -34,6 +34,7 @@ import com.tacz.legacy.client.renderer.item.TACZBlockItemRenderer
 import com.tacz.legacy.client.renderer.item.TACZGunItemRenderer
 import com.tacz.legacy.client.renderer.item.DroneItemRenderer
 import com.tacz.legacy.client.resource.TACZClientAssetManager
+import com.tacz.legacy.client.resource.pojo.display.gun.RangefinderManager
 import com.tacz.legacy.common.CommonProxy
 import com.tacz.legacy.common.block.entity.ChunkLoaderTileEntity
 import com.tacz.legacy.common.block.entity.GunSmithTableTileEntity
@@ -66,6 +67,7 @@ import net.minecraftforge.fml.client.registry.RenderingRegistry
 
 internal class ClientProxy : CommonProxy() {
     override fun onGunPackReloaded() {
+        RangefinderManager.resetTimestamps()
         TACZClientAssetManager.reload(TACZGunPackRuntimeRegistry.getSnapshot())
     }
 
