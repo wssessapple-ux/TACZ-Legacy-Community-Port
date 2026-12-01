@@ -124,18 +124,26 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         var hitX = false
         var hitZ = false
 
-        // 竖直碰撞：盒体沿 Y 偏移后探脚下方块/头顶方块，相交即撞。
+        // 竖直碰撞：脚下支撑探测在 motionY 之外再向下探固定余量，贴地低速（motionY≈0）
+        // 也能踩到地面；头顶碰撞只在上向运动时按 motionY 偏移探上方。
         // 不依赖 move 推挤标志——原版 calculateOffset 对已嵌入盒体推不出来。
-        hitV = collidesBox(bb.offset(0.0, motionY, 0.0))
-        if (hitV) {
-            motionY = when {
-                motionY < -REST_THRESHOLD -> -motionY * RESTITUTION   // 向下砸地：向上反弹
-                motionY > REST_THRESHOLD -> -motionY * RESTITUTION   // 向上撞顶：向下反弹
-                else -> 0.0
+        val supportBelow = collidesBox(bb.offset(0.0, motionY - GROUND_PROBE_PAD, 0.0))
+        val hitCeiling = motionY > 0.0 && collidesBox(bb.offset(0.0, motionY, 0.0))
+        hitV = supportBelow || hitCeiling
+
+        if (supportBelow) {
+            if (motionY < -REST_THRESHOLD) {
+                motionY = -motionY * RESTITUTION                     // 向下砸地：向上反弹
+                grounded = false                                     // 弹起帧不贴地刹车，保留反弹高度
+            } else {
+                motionY = 0.0                                        // 贴地 / 低速：压住竖直分量
+                grounded = true
             }
-            grounded = motionY <= 0.0
         } else {
             grounded = false
+        }
+        if (hitCeiling) {
+            motionY = -motionY * RESTITUTION                           // 撞顶：向下反弹
         }
 
         // 水平分轴碰撞：撞哪轴翻哪轴，带墙面摩擦衰减。
@@ -199,7 +207,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
     private fun collidesBox(bb: AxisAlignedBB): Boolean =
         world.getCollisionBoxes(null, bb).isNotEmpty()
 
-    /** 陷入碰撞方块时脱困：先四个水平方向各推一段，推不动再向上逐格托举；脱困后清零速度防压回。 */
+    /** 陷入碰撞方块时脱困：先水平推离；推不动先向下钳制回支撑面，最后才向上托举兜底；脱困后清零速度防压回。 */
     private fun freeFromSolid() {
         if (!collidesBox(entityBoundingBox)) return
 
@@ -212,20 +220,34 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
                 posX += dx
                 posZ += dz
                 setPosition(posX, posY, posZ)
-                motionX = 0.0
-                motionY = 0.0
-                motionZ = 0.0
+                clearMotion()
                 return
             }
         }
 
-        // 水平推不动（横卡墙缝/夹层），向上托举最多 4 格。
+        // 水平堵死：贴地嵌入优先向下钳制回支撑面（不该被托上天），逐格最多 2 格。
+        var drop = 0
+        while (collidesBox(entityBoundingBox) && drop < 2) {
+            posY -= 1.0
+            setPosition(posX, posY, posZ)
+            drop++
+        }
+        if (!collidesBox(entityBoundingBox)) {
+            clearMotion()
+            return
+        }
+
+        // 向下也走不通（横卡墙缝 / 夹层），最后才向上托举兜底，最多 4 格。
         var guard = 0
         while (collidesBox(entityBoundingBox) && guard < 4) {
             posY += 1.0
             setPosition(posX, posY, posZ)
             guard++
         }
+        clearMotion()
+    }
+
+    private fun clearMotion() {
         motionX = 0.0
         motionY = 0.0
         motionZ = 0.0
@@ -305,6 +327,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         const val GROUND_FRICTION = 0.22
         /** 速度低于该值即视为趴住静止。 */
         const val REST_THRESHOLD = 0.05
+        /** 脚下探测额外余量（格）：贴地低速 motionY≈0 时仍能踩到支撑面。 */
+        const val GROUND_PROBE_PAD = 0.08
         /** 引信时长（tick，2.5 秒）。 */
         const val FUSE_TICKS = 50
         /** 寿命兜底，防止卡墙后无限存在。 */
