@@ -23,7 +23,7 @@ class ModifierConsumptionCoverageTest {
      *
      * 只写"谁在读这个值"，不写具体行号 —— 行号会漂移，类名与方法名相对稳定。
      *
-     * 当前登记已接入战斗的 15 个。剩余 1 个（knockback）为豁免项。
+     * 当前登记已接入战斗的 16 个。剩余 1 个（knockback）为豁免项。
      * 每接入一个，就在此补一行登记。
      * 注：knockback 属豁免项 —— 命中击退已完全移除（applyImpactKnockback 已删），配件 knockback
      * modifier 没有实际消费点，保留注册但无需玩法消费（后续要重新启用击退时再补登记）。
@@ -32,6 +32,7 @@ class ModifierConsumptionCoverageTest {
         "ignite" to "LivingEntityShoot.performSingleFire / applyAttachmentIgnite（配件点燃覆盖）",
         "inaccuracy" to "TACZGunPropertyResolver.resolveInaccuracyProfile（战斗精度）",
         "recoil" to "TACZGunPropertyResolver.resolveCameraRecoil（后坐力）",
+        "recoil_push" to "TACZRecoilPush.apply（射击后坐力物理推进，四态强度按弹丸数叠加）",
         "silence" to "TACZGunSoundRouting.resolveNearbyFireSoundProfile（枪声距离/静音）",
         // 第一批（子弹层）：armor_ignore/head_shot/pierce 经 EntityKineticBullet.applyAttachmentModifiers，
         // damage 经 applyAttachmentDamageModifier（逐距离段），effective_range 经 applyAttachmentEffectiveRange，
@@ -82,10 +83,10 @@ class ModifierConsumptionCoverageTest {
 
     @Test
     fun `registry keeps the upstream modifier count`() {
-        // 上游 @SerializedName 路径对应的 16 个 modifier。
+        // 上游 @SerializedName 路径对应的 17 个 modifier。
         assertEquals(
             "注册的 modifier 数量变了：如果是有意新增，请同步上面 consumers 里的消费点登记。",
-            16,
+            17,
             TACZAttachmentModifierRegistry.registeredModifierIds().size,
         )
     }
