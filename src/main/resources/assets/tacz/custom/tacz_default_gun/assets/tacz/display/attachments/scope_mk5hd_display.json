@@ -45,6 +45,21 @@
       "color": "#ffffff",
       "light": 15,
       "text": "AMMO"
+    },
+    "rangefinder_text_show_pos": {
+      "scale": 0.09375,
+      "align": "right",
+      "shadow": false,
+      "color": "#ffff00",
+      "light": 15,
+      "text": "%rangefinder% M",
+      "rangefinder": {
+        "max_distance": 512,
+        "refresh_tick": 2,
+        "show_impact_prediction": true,
+        "impact_prediction_color": "#ffff00",
+        "impact_prediction_scale": 1.0
+      }
     }
   },
   "scope": true,

@@ -26,6 +26,16 @@
 					"pivot": [-0.625, 1.625, 2]
 				},
 				{
+					"name": "rangefinder_text_show_pos",
+					"parent": "scope_body",
+					"pivot": [0.75, 1.625, 2]
+				},
+				{
+					"name": "rangefinder_impact_prediction_pos",
+					"parent": "scope_body",
+					"pivot": [0, 1.625, 2]
+				},
+				{
 					"name": "mount",
 					"parent": "scope_body",
 					"pivot": [0, 0.825, 3.875],
