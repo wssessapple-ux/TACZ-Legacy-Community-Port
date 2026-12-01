@@ -26,6 +26,9 @@ public class TextShow {
     @SerializedName("text")
     private String textKey = StringUtils.EMPTY;
 
+    @SerializedName("rangefinder")
+    private Rangefinder rangefinder;
+
     private transient volatile int colorInt = 0xFFFFFF;
 
     public float getScale() {
@@ -42,6 +45,10 @@ public class TextShow {
 
     public String getTextKey() {
         return textKey;
+    }
+
+    public Rangefinder getRangefinder() {
+        return rangefinder;
     }
 
     public String getColorText() {

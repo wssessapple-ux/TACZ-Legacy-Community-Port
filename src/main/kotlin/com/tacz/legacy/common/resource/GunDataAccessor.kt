@@ -3,8 +3,11 @@
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.tacz.legacy.api.DefaultAssets
+import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.api.modifier.Modifier
+import com.tacz.legacy.common.config.LegacyConfigManager
+import net.minecraft.item.ItemStack
 import net.minecraft.util.ResourceLocation
 import net.minecraft.util.math.MathHelper
 import kotlin.comparisons.maxOf
@@ -28,6 +31,25 @@ public object GunDataAccessor {
     public fun getGunData(gunId: ResourceLocation): GunCombatData? {
         val gun = TACZGunPackRuntimeRegistry.getSnapshot().guns[gunId] ?: return null
         return GunCombatData.fromRawJson(gun.data.raw, gun.data)
+    }
+
+    /**
+     * 测距/弹道预测使用的有效初速（m/s，已含 fire_mode 差值、配件 ammo_speed 与全局倍率）。
+     *
+     * 与 `LivingEntityShoot` 的实际开火路径同源，不另造一套聚合公式；调用方自行除以 20 得到每 tick 速度。
+     */
+    @JvmStatic
+    public fun getEffectiveAmmoSpeedPerSecond(gunItem: ItemStack, iGun: IGun, gunData: GunCombatData): Float {
+        val bulletData = gunData.bulletData
+        val fireMode = iGun.getFireMode(gunItem)
+        val base = bulletData.speed + (gunData.fireModeAdjusts[fireMode]?.ammoSpeed ?: 0f)
+        val modifiers = TACZGunPropertyResolver.collectAttachmentModifiers(gunItem, iGun)
+        val modified = if (modifiers.ammoSpeed.isNotEmpty()) {
+            TACZAttachmentModifierRegistry.evalNumeric(modifiers.ammoSpeed, base.toDouble()).toFloat()
+        } else {
+            base
+        }
+        return (modified * LegacyConfigManager.common.globalBulletSpeedModifier).toFloat()
     }
 
     @JvmStatic

@@ -5,6 +5,7 @@ import com.tacz.legacy.client.model.IFunctionalRenderer;
 import com.tacz.legacy.client.model.bedrock.BedrockModel;
 import com.tacz.legacy.client.model.papi.PapiManager;
 import com.tacz.legacy.client.resource.pojo.display.gun.Align;
+import com.tacz.legacy.client.resource.pojo.display.gun.RangefinderManager;
 import com.tacz.legacy.client.resource.pojo.display.gun.TextShow;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -39,7 +40,14 @@ public class TextShowRender implements IFunctionalRenderer {
 
     @Override
     public void render(int light) {
-        String text = PapiManager.getTextShow(textShow.getTextKey(), gunStack);
+        String text;
+        try {
+            // %rangefinder% 需要当前 text_show 的配置；只在此次求值期间生效。
+            RangefinderManager.setCurrentConfig(textShow.getRangefinder());
+            text = PapiManager.getTextShow(textShow.getTextKey(), gunStack);
+        } finally {
+            RangefinderManager.clearCurrentConfig();
+        }
         if (StringUtils.isBlank(text)) {
             return;
         }
