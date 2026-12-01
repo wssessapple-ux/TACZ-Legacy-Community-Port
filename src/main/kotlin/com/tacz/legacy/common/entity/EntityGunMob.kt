@@ -1,6 +1,8 @@
 package com.tacz.legacy.common.entity
 
+import com.tacz.legacy.api.entity.GunMobBrainRegistry
 import com.tacz.legacy.api.entity.IGunMobBrain
+import com.tacz.legacy.api.entity.IGunMobBrainHolder
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.common.config.LegacyConfigManager
@@ -41,7 +43,7 @@ import net.minecraft.world.World
  * 生命周期：刷怪/刷怪蛋生成时在 [onInitialSpawn] 装配预置枪；主手枪 stack 随原版装备槽持久化，
  * [gunId] 额外写入 NBT 便于后续配置指定枪型。
  */
-internal class EntityGunMob : EntityMob {
+internal class EntityGunMob : EntityMob, IGunMobBrainHolder {
 
     /** 配置/生成时指定的枪型 ID；为空时回退默认枪。 */
     internal var gunId: ResourceLocation? = null
@@ -51,9 +53,14 @@ internal class EntityGunMob : EntityMob {
     internal var isElite: Boolean = false
         private set
 
-    /** 当前决策层 brain；默认内置战术实现，预留内部替换口（模组内 SPI）。 */
-    internal var brain: IGunMobBrain = DefaultGunMobBrain()
-        internal set
+    /** 当前决策层 brain；出生时优先取注册表工厂，缺省回退内置战术实现。 */
+    internal var brain: IGunMobBrain = GunMobBrainRegistry.create() ?: DefaultGunMobBrain()
+
+    override fun getGunMobBrain(): IGunMobBrain = brain
+
+    override fun setGunMobBrain(brain: IGunMobBrain): Unit {
+        this.brain = brain
+    }
 
     /** 由刷怪蛋/生成流程在 [onInitialSpawn] 之前标记为精英。 */
     internal fun markElite() {
