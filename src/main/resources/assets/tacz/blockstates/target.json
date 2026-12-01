@@ -1,7 +1,8 @@
 {
   "variants": {
-    "normal": {
-      "model": "tacz:target"
-    }
+    "facing=north": { "model": "tacz:target" },
+    "facing=south": { "model": "tacz:target" },
+    "facing=west": { "model": "tacz:target" },
+    "facing=east": { "model": "tacz:target" }
   }
 }

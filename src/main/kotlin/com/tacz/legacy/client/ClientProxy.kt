@@ -18,6 +18,8 @@ import com.tacz.legacy.client.gui.GunSmithTableScreen
 import com.tacz.legacy.client.input.LegacyKeyBindings
 import com.tacz.legacy.client.renderer.block.ChunkLoaderTileEntityRenderer
 import com.tacz.legacy.client.renderer.block.GunSmithTableTileEntityRenderer
+import com.tacz.legacy.client.renderer.block.StatueTileEntityRenderer
+import com.tacz.legacy.client.renderer.block.TargetTileEntityRenderer
 import com.tacz.legacy.client.renderer.bloom.TACZBloomBridge
 import com.tacz.legacy.client.animation.third.MobRecoilTracker
 import com.tacz.legacy.client.renderer.entity.RenderDrone
@@ -35,6 +37,8 @@ import com.tacz.legacy.client.resource.TACZClientAssetManager
 import com.tacz.legacy.common.CommonProxy
 import com.tacz.legacy.common.block.entity.ChunkLoaderTileEntity
 import com.tacz.legacy.common.block.entity.GunSmithTableTileEntity
+import com.tacz.legacy.common.block.entity.StatueTileEntity
+import com.tacz.legacy.common.block.entity.TargetTileEntity
 import com.tacz.legacy.common.foundation.BootstrapDiagnostics
 import com.tacz.legacy.common.foundation.BootstrapStep
 import com.tacz.legacy.common.gui.LegacyGuiIds
@@ -133,6 +137,9 @@ internal class ClientProxy : CommonProxy() {
         ClientRegistry.bindTileEntitySpecialRenderer(GunSmithTableTileEntity::class.java, GunSmithTableTileEntityRenderer())
         // World-space TESR for chunk loader glowing core
         ClientRegistry.bindTileEntitySpecialRenderer(ChunkLoaderTileEntity::class.java, ChunkLoaderTileEntityRenderer())
+        // World-space TESR for statue / target bedrock models
+        ClientRegistry.bindTileEntitySpecialRenderer(StatueTileEntity::class.java, StatueTileEntityRenderer())
+        ClientRegistry.bindTileEntitySpecialRenderer(TargetTileEntity::class.java, TargetTileEntityRenderer())
 
         // Load client-side assets (models, textures) from the already-loaded gun pack snapshot
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()

@@ -13,8 +13,11 @@ import com.tacz.legacy.common.item.LegacyBlockItem
 import com.tacz.legacy.common.registry.LegacyCreativeTabs
 import com.tacz.legacy.common.registry.LegacySoundEvents
 import net.minecraft.block.BlockContainer
+import net.minecraft.block.BlockHorizontal
 import net.minecraft.block.SoundType
 import net.minecraft.block.material.Material
+import net.minecraft.block.properties.PropertyDirection
+import net.minecraft.block.state.BlockStateContainer
 import net.minecraft.block.state.IBlockState
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
@@ -27,7 +30,9 @@ import net.minecraft.tileentity.TileEntity
 import net.minecraft.util.EnumBlockRenderType
 import net.minecraft.util.EnumFacing
 import net.minecraft.util.EnumHand
+import net.minecraft.util.Mirror
 import net.minecraft.util.NonNullList
+import net.minecraft.util.Rotation
 import net.minecraft.util.ResourceLocation
 import net.minecraft.util.math.RayTraceResult
 import net.minecraft.util.SoundCategory
@@ -177,7 +182,35 @@ internal class LegacyGunSmithTableBlock(path: String) : LegacyBaseBlock(path, Ma
 internal class LegacyTargetBlock(path: String) : LegacyBaseBlock(path, Material.WOOD, SoundType.WOOD) {
     init {
         setTickRandomly(true)
+        defaultState = blockState.baseState.withProperty(FACING, EnumFacing.NORTH)
     }
+
+    override fun getRenderType(state: IBlockState): EnumBlockRenderType = EnumBlockRenderType.ENTITYBLOCK_ANIMATED
+
+    override fun createBlockState(): BlockStateContainer = BlockStateContainer(this, FACING)
+
+    override fun getMetaFromState(state: IBlockState): Int = state.getValue(FACING).horizontalIndex
+
+    override fun getStateFromMeta(meta: Int): IBlockState =
+        defaultState.withProperty(FACING, EnumFacing.byHorizontalIndex(meta and 3))
+
+    override fun withRotation(state: IBlockState, rot: Rotation): IBlockState =
+        state.withProperty(FACING, rot.rotate(state.getValue(FACING)))
+
+    override fun withMirror(state: IBlockState, mirrorIn: Mirror): IBlockState =
+        state.withProperty(FACING, mirrorIn.mirror(state.getValue(FACING)))
+
+    override fun getStateForPlacement(
+        world: World,
+        pos: BlockPos,
+        facing: EnumFacing,
+        hitX: Float,
+        hitY: Float,
+        hitZ: Float,
+        meta: Int,
+        placer: EntityLivingBase,
+        hand: EnumHand,
+    ): IBlockState = defaultState.withProperty(FACING, placer.horizontalFacing)
 
     override fun createNewTileEntity(worldIn: World, meta: Int): TileEntity = TargetTileEntity()
 
@@ -222,13 +255,45 @@ internal class LegacyTargetBlock(path: String) : LegacyBaseBlock(path, Material.
             worldIn.notifyNeighborsOfStateChange(pos, this, false)
         }
     }
+
+    internal companion object {
+        internal val FACING: PropertyDirection = BlockHorizontal.FACING
+    }
 }
 
 internal class LegacyStatueBlock(path: String) : LegacyBaseBlock(path, Material.ROCK, SoundType.STONE) {
     init {
         setHardness(3.0f)
         setResistance(6.0f)
+        defaultState = blockState.baseState.withProperty(FACING, EnumFacing.NORTH)
     }
+
+    override fun getRenderType(state: IBlockState): EnumBlockRenderType = EnumBlockRenderType.ENTITYBLOCK_ANIMATED
+
+    override fun createBlockState(): BlockStateContainer = BlockStateContainer(this, FACING)
+
+    override fun getMetaFromState(state: IBlockState): Int = state.getValue(FACING).horizontalIndex
+
+    override fun getStateFromMeta(meta: Int): IBlockState =
+        defaultState.withProperty(FACING, EnumFacing.byHorizontalIndex(meta and 3))
+
+    override fun withRotation(state: IBlockState, rot: Rotation): IBlockState =
+        state.withProperty(FACING, rot.rotate(state.getValue(FACING)))
+
+    override fun withMirror(state: IBlockState, mirrorIn: Mirror): IBlockState =
+        state.withProperty(FACING, mirrorIn.mirror(state.getValue(FACING)))
+
+    override fun getStateForPlacement(
+        world: World,
+        pos: BlockPos,
+        facing: EnumFacing,
+        hitX: Float,
+        hitY: Float,
+        hitZ: Float,
+        meta: Int,
+        placer: EntityLivingBase,
+        hand: EnumHand,
+    ): IBlockState = defaultState.withProperty(FACING, placer.horizontalFacing)
 
     override fun createNewTileEntity(worldIn: World, meta: Int): TileEntity = StatueTileEntity()
 
@@ -272,6 +337,10 @@ internal class LegacyStatueBlock(path: String) : LegacyBaseBlock(path, Material.
             tile.clear()
         }
         super.breakBlock(worldIn, pos, state)
+    }
+
+    internal companion object {
+        internal val FACING: PropertyDirection = BlockHorizontal.FACING
     }
 }
 
