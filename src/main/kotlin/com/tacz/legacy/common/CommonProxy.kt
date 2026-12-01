@@ -5,6 +5,7 @@ import com.tacz.legacy.common.block.entity.LegacyBlockEntities
 import com.tacz.legacy.common.event.ChunkLoaderTicketCallback
 import com.tacz.legacy.common.event.ChunkUnloadHandler
 import com.tacz.legacy.common.event.FpvPilotGuardHandler
+import com.tacz.legacy.common.event.GunPackSyncHandler
 import com.tacz.legacy.common.event.LegacyMissingMappingHandler
 import com.tacz.legacy.common.event.LootInjectionHandler
 import com.tacz.legacy.common.event.PreventGunLeftClickHandler
@@ -35,6 +36,7 @@ internal open class CommonProxy {
         MinecraftForge.EVENT_BUS.register(FocusedSmokeRuntime)
         MinecraftForge.EVENT_BUS.register(ChunkUnloadHandler)
         MinecraftForge.EVENT_BUS.register(LootInjectionHandler)
+        MinecraftForge.EVENT_BUS.register(GunPackSyncHandler)
     }
 
     internal open fun preInit(): Unit {
@@ -47,6 +49,9 @@ internal open class CommonProxy {
     internal open fun init(): Unit = Unit
 
     internal open fun postInit(): Unit = Unit
+
+    /** 枪包快照重建完成后回调；客户端覆写以重建模型/贴图/动画等资产。 */
+    internal open fun onGunPackReloaded(): Unit = Unit
 
     internal open fun createClientGuiElement(id: Int, player: EntityPlayer, world: World, pos: BlockPos): Any? = null
 }

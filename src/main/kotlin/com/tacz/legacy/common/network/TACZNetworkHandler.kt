@@ -17,6 +17,9 @@ import net.minecraftforge.fml.relauncher.Side
  */
 public object TACZNetworkHandler {
 
+    /** 网络协议版本：仅在线格式或消息注册布局变化时 bump，与 mod 版本号无关。 */
+    public const val PROTOCOL_VERSION: String = "1.0.0"
+
     @JvmField
     public val CHANNEL: SimpleNetworkWrapper = NetworkRegistry.INSTANCE.newSimpleChannel(TACZLegacy.MOD_ID)
     private var packetId: Int = 0
@@ -45,6 +48,8 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageAlbumOpen>()
         registerC2S<ClientMessageSetAttachmentVariant>()
         registerC2S<ClientMessageSetSlotAdapter>()
+        // 协议版本协商回执（只能追加到 C2S 末尾）。
+        registerC2S<ClientMessageProtocolVersion>()
 
         // Server -> Client (events)
         registerS2C(ServerMessageGunShoot.Handler::class.java, ServerMessageGunShoot::class.java)
@@ -63,6 +68,9 @@ public object TACZNetworkHandler {
         registerS2C(ServerMessageFpvReturnState.Handler::class.java, ServerMessageFpvReturnState::class.java)
         registerS2C(ServerMessageAlbumSync.Handler::class.java, ServerMessageAlbumSync::class.java)
         registerS2C(ServerMessageBulletHitBlock.Handler::class.java, ServerMessageBulletHitBlock::class.java)
+        // 枪包数据同步分片 + 协议版本协商（只能追加到 S2C 末尾）。
+        registerS2C(ServerMessageSyncGunPack.Handler::class.java, ServerMessageSyncGunPack::class.java)
+        registerS2C(ServerMessageProtocolVersion.Handler::class.java, ServerMessageProtocolVersion::class.java)
     }
 
     /**

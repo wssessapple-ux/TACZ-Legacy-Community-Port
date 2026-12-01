@@ -65,6 +65,10 @@ import net.minecraftforge.fml.client.registry.IRenderFactory
 import net.minecraftforge.fml.client.registry.RenderingRegistry
 
 internal class ClientProxy : CommonProxy() {
+    override fun onGunPackReloaded() {
+        TACZClientAssetManager.reload(TACZGunPackRuntimeRegistry.getSnapshot())
+    }
+
     init {
         MinecraftForge.EVENT_BUS.register(ModelRegisterer)
         MinecraftForge.EVENT_BUS.register(ClientConfigEventHandler)
