@@ -139,6 +139,9 @@ internal class TACZGunScriptAPI {
             val pitchVal = pitchSupplier?.get() ?: shooter.rotationPitch
             val yawVal = yawSupplier?.get() ?: shooter.rotationYaw
 
+            // 脚本路径同样应用后坐力推进
+            TACZRecoilPush.apply(shooter, itemStack, gun, data, bulletAmount, pitchVal, yawVal)
+
             for (i in 0 until bulletAmount) {
                 val isTracer = bulletData.hasTracerAmmo() && nextBulletIsTracer(bulletData.tracerCountInterval)
                 val bullet = EntityKineticBullet(

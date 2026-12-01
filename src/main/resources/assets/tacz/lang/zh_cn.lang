@@ -282,6 +282,7 @@ tooltip.tacz.attachment.pitch.decrease=- 竖直后座力
 tooltip.tacz.attachment.pitch.increase=+ 竖直后座力
 tooltip.tacz.attachment.reload_speed.decrease=- 换弹移速
 tooltip.tacz.attachment.reload_speed.increase=+ 换弹移速
+tooltip.tacz.attachment.recoil_push=+ 后坐推进
 tooltip.tacz.attachment.rpm.decrease=- 射速
 tooltip.tacz.attachment.rpm.increase=+ 射速
 tooltip.tacz.attachment.scope=瞄具

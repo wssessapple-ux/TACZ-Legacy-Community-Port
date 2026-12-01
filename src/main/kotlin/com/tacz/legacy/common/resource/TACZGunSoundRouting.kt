@@ -1,7 +1,5 @@
 package com.tacz.legacy.common.resource
 
-import com.google.gson.JsonElement
-import com.google.gson.JsonObject
 import com.tacz.legacy.api.DefaultAssets
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.attachment.AttachmentType
@@ -27,15 +25,14 @@ public object TACZGunSoundRouting {
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
 
         collectAttachmentIds(stack, iGun).forEach { attachmentId ->
-            val rawModifier = snapshot.attachments[attachmentId]
+            val typed = snapshot.attachments[attachmentId]
                 ?.data
                 ?.modifiers
                 ?.get("silence")
-                ?.getValue() as? JsonElement
+                ?.getValue() as? TACZSilenceModifierValue
                 ?: return@forEach
-            val parsed = parseSilenceModifier(rawModifier) ?: return@forEach
-            modifiers += parsed.distanceModifier
-            useSilenceFlags += parsed.useSilenceSound
+            modifiers += typed.distance
+            useSilenceFlags += typed.useSilenceSound
         }
 
         val distance = ModifierEvaluator.eval(modifiers, defaultDistance.toDouble()).roundToInt().coerceAtLeast(0)
@@ -60,24 +57,4 @@ public object TACZGunSoundRouting {
             }
         return result
     }
-
-    private fun parseSilenceModifier(element: JsonElement): TACZParsedSilenceModifier? {
-        val jsonObject = element.takeIf(JsonElement::isJsonObject)?.asJsonObject ?: return null
-        val distanceModifier = jsonObject.parseDistanceModifier()
-        val useSilenceSound = jsonObject.get("use_silence_sound")?.takeIf { !it.isJsonNull }?.asBoolean ?: false
-        return TACZParsedSilenceModifier(distanceModifier = distanceModifier, useSilenceSound = useSilenceSound)
-    }
-
-    private fun JsonObject.parseDistanceModifier(): Modifier {
-        get("distance")
-            ?.takeIf { !it.isJsonNull }
-            ?.let { return TACZJson.GSON.fromJson(it, Modifier::class.java) }
-        val addend = get("distance_addend")?.takeIf { !it.isJsonNull }?.asDouble ?: 0.0
-        return Modifier(addend = addend)
-    }
 }
-
-private data class TACZParsedSilenceModifier(
-    val distanceModifier: Modifier,
-    val useSilenceSound: Boolean,
-)

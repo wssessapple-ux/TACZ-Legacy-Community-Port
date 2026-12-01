@@ -147,6 +147,24 @@ internal object TACZGunPropertyResolver {
         return lerp(gunData.heatMinInaccuracy, gunData.heatMaxInaccuracy, heatPercentage)
     }
 
+    /**
+     * 解析当前枪的 recoil_push：枪本体数据为默认值，配件 modifier 命中时整份替换
+     * （对齐上游 RecoilPushModifier.eval —— 最后一个非空值生效）。
+     */
+    internal fun resolveRecoilPush(stack: ItemStack, iGun: IGun, gunData: GunCombatData): GunRecoilPushData? {
+        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        var value = gunData.recoilPush
+        collectAttachmentIds(stack, iGun).forEach { attachmentId ->
+            val typed = snapshot.attachments[attachmentId]?.data?.modifiers
+                ?.get("recoil_push")
+                ?.getValue() as? GunRecoilPushData
+            if (typed != null) {
+                value = typed
+            }
+        }
+        return value
+    }
+
     internal fun resolveHeatRpmModifier(stack: ItemStack, iGun: IGun, gunData: GunCombatData): Float {
         if (!gunData.hasHeatData || gunData.heatMax <= 0f) {
             return 1f

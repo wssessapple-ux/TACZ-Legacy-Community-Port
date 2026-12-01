@@ -282,6 +282,7 @@ tooltip.tacz.attachment.pitch.decrease=- Vertical Recoil
 tooltip.tacz.attachment.pitch.increase=+ Vertical Recoil
 tooltip.tacz.attachment.reload_speed.decrease=- Reload Movement Speed
 tooltip.tacz.attachment.reload_speed.increase=+ Reload Movement Speed
+tooltip.tacz.attachment.recoil_push=+ Recoil Propulsion
 tooltip.tacz.attachment.rpm.decrease=- RPM
 tooltip.tacz.attachment.rpm.increase=+ RPM
 tooltip.tacz.attachment.scope=Scope

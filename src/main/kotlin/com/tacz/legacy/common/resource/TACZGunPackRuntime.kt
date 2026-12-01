@@ -204,6 +204,19 @@ internal data class TACZIgniteValue(
     val igniteBlock: Boolean = false,
 )
 
+/** silence 的 typed 值：距离 modifier + 是否使用消音音效。 */
+internal data class TACZSilenceModifierValue(
+    val distance: Modifier = Modifier(),
+    val useSilenceSound: Boolean = false,
+)
+
+/** movement_speed 的 typed 值：base/aim/reload 三档移速修正分量。 */
+internal data class TACZMovementSpeedModifierValue(
+    val base: Float = 0f,
+    val aim: Float = 0f,
+    val reload: Float = 0f,
+)
+
 internal data class TACZLoadedPack(
     val meta: TACZPackMeta,
     val sourceFile: File,
@@ -1127,10 +1140,11 @@ internal object TACZAttachmentModifierRegistry {
         "knockback" to TACZNumericModifierReader(id = "knockback"),
         "pierce" to TACZNumericModifierReader(id = "pierce"),
         "recoil" to TACZRecoilModifierReader,
+        "recoil_push" to TACZRecoilPushModifierReader,
         "rpm" to TACZNumericModifierReader(id = "rpm"),
-        "silence" to TACZRawJsonModifierReader(id = "silence"),
+        "silence" to TACZSilenceModifierReader,
         "weight_modifier" to TACZNumericModifierReader(id = "weight_modifier", optionalField = "weight"),
-        "movement_speed" to TACZRawJsonModifierReader(id = "movement_speed"),
+        "movement_speed" to TACZMovementSpeedModifierReader,
     )
 
     internal fun readModifiers(rawJson: String, jsonObject: JsonObject): Map<String, JsonProperty<*>> {
@@ -1205,10 +1219,11 @@ internal object TACZModifierAudit {
         "inaccuracy" to AuditEntry(ConsumerStatus.APPLIED, "TACZGunPropertyResolver.resolveInaccuracyProfile", "战斗精度"),
         "knockback" to AuditEntry(ConsumerStatus.UNCONSUMED, "-", "豁免：命中击退已整体移除（applyImpactKnockback 已删），无消费点"),
         "pierce" to AuditEntry(ConsumerStatus.APPLIED, "LegacyEntities.applyAttachmentModifiers", "配件 eval 覆盖穿透次数"),
-        "movement_speed" to AuditEntry(ConsumerStatus.APPLIED, "LivingEntitySpeedModifier.updateSpeedModifier", "枪本体三档起步 + 配件三分量叠加（MULTIPLY_TOTAL）"),
+        "movement_speed" to AuditEntry(ConsumerStatus.APPLIED, "LivingEntitySpeedModifier.updateSpeedModifier", "typed 三分量 base/aim/reload 叠加（MULTIPLY_TOTAL）"),
         "recoil" to AuditEntry(ConsumerStatus.APPLIED, "TACZGunPropertyResolver.resolveCameraRecoil", "后坐力"),
+        "recoil_push" to AuditEntry(ConsumerStatus.APPLIED, "TACZRecoilPush.apply", "射击后坐力物理推进，四态强度按弹丸数叠加"),
         "rpm" to AuditEntry(ConsumerStatus.APPLIED, "LivingEntityShoot/TACZGunScriptAPI/LegacyClientShootCoordinator", "射速间隔 eval 配件 rpm modifier"),
-        "silence" to AuditEntry(ConsumerStatus.APPLIED, "TACZGunSoundRouting.resolveNearbyFireSoundProfile", "开火声音距离/消音"),
+        "silence" to AuditEntry(ConsumerStatus.APPLIED, "TACZGunSoundRouting.resolveNearbyFireSoundProfile", "typed 距离 Modifier + 消音音效开关"),
         "weight_modifier" to AuditEntry(ConsumerStatus.APPLIED, "LivingEntitySpeedModifier.updateSpeedModifier", "重量惩罚 eval（MULTIPLY_BASE）"),
     )
 
@@ -1377,11 +1392,41 @@ private object TACZInaccuracyModifierReader : TACZModifierReader<Map<String, Mod
     }
 }
 
-private class TACZRawJsonModifierReader(
-    override val id: String,
-) : TACZModifierReader<JsonElement> {
-    override fun read(rawJson: String, jsonObject: JsonObject): JsonProperty<JsonElement>? =
-        jsonObject.get(id)?.let(::TACZSimpleJsonProperty)
+private object TACZRecoilPushModifierReader : TACZModifierReader<GunRecoilPushData> {
+    override val id: String = "recoil_push"
+
+    override fun read(rawJson: String, jsonObject: JsonObject): JsonProperty<GunRecoilPushData>? =
+        jsonObject.getAsJsonObject(id)?.let { TACZSimpleJsonProperty(GunRecoilPushData.fromJson(it)) }
+}
+
+private object TACZSilenceModifierReader : TACZModifierReader<TACZSilenceModifierValue> {
+    override val id: String = "silence"
+
+    override fun read(rawJson: String, jsonObject: JsonObject): JsonProperty<TACZSilenceModifierValue>? {
+        val silence = jsonObject.getAsJsonObject(id) ?: return null
+        val distance = silence.get("distance")?.takeIf { !it.isJsonNull }
+            ?.let { TACZJson.GSON.fromJson(it, Modifier::class.java) }
+            ?: Modifier(addend = silence.get("distance_addend")?.takeIf { !it.isJsonNull }?.asDouble ?: 0.0)
+        val useSilenceSound = silence.get("use_silence_sound")?.takeIf { !it.isJsonNull }?.asBoolean ?: false
+        return TACZSimpleJsonProperty(TACZSilenceModifierValue(distance = distance, useSilenceSound = useSilenceSound))
+    }
+}
+
+private object TACZMovementSpeedModifierReader : TACZModifierReader<TACZMovementSpeedModifierValue> {
+    override val id: String = "movement_speed"
+
+    override fun read(rawJson: String, jsonObject: JsonObject): JsonProperty<TACZMovementSpeedModifierValue>? {
+        val speed = jsonObject.getAsJsonObject(id) ?: return null
+        fun component(key: String): Float =
+            speed.get(key)?.takeIf { it.isJsonPrimitive }?.asFloat ?: 0f
+        return TACZSimpleJsonProperty(
+            TACZMovementSpeedModifierValue(
+                base = component("base"),
+                aim = component("aim"),
+                reload = component("reload"),
+            ),
+        )
+    }
 }
 
 private class TACZSimpleJsonProperty<T>(value: T) : JsonProperty<T>(value) {

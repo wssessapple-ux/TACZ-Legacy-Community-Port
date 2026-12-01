@@ -7,6 +7,7 @@ import com.tacz.legacy.common.resource.GunDataAccessor
 import com.tacz.legacy.common.resource.TACZAttachmentModifierRegistry
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
 import com.tacz.legacy.common.resource.TACZGunPropertyResolver
+import com.tacz.legacy.common.resource.TACZMovementSpeedModifierValue
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.SharedMonsterAttributes
 import net.minecraft.entity.ai.attributes.AttributeModifier
@@ -65,17 +66,19 @@ internal object LivingEntitySpeedModifier {
             speedAttr.removeModifier(WEIGHT_SPEED_MODIFIER_UUID)
         }
 
-        // ② movement_speed：枪自身三档起步，再叠配件 raw json 的 base/aim/reload → MULTIPLY_TOTAL
+        // ② movement_speed：枪自身三档起步，再叠配件 typed 分量 base/aim/reload → MULTIPLY_TOTAL
         val gunData = GunDataAccessor.getGunData(gunId)
         var dBase = 0f
         var dAim = 0f
         var dReload = 0f
         for (id in attachIds) {
-            val msObj = snapshot.attachments[id]?.data?.raw?.get("movement_speed")
-                ?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
-            dBase += msObj.get("base")?.takeIf { it.isJsonPrimitive }?.asFloat ?: 0f
-            dAim += msObj.get("aim")?.takeIf { it.isJsonPrimitive }?.asFloat ?: 0f
-            dReload += msObj.get("reload")?.takeIf { it.isJsonPrimitive }?.asFloat ?: 0f
+            val ms = snapshot.attachments[id]?.data?.modifiers
+                ?.get("movement_speed")
+                ?.getValue() as? TACZMovementSpeedModifierValue
+                ?: continue
+            dBase += ms.base
+            dAim += ms.aim
+            dReload += ms.reload
         }
         val operator = IGunOperator.fromLivingEntity(shooter)
         val targetSpeed = when {

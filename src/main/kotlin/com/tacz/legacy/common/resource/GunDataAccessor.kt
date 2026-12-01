@@ -7,6 +7,7 @@ import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.api.modifier.Modifier
 import net.minecraft.util.ResourceLocation
 import net.minecraft.util.math.MathHelper
+import kotlin.comparisons.maxOf
 
 private fun JsonObject.safeGetObject(key: String): JsonObject? =
     get(key)?.let { if (it.isJsonObject) it.asJsonObject else null }
@@ -97,6 +98,8 @@ public class GunCombatData private constructor(
     public val moveSpeedReload: Float,
     public val hurtBobTweakMultiplier: Float,
     public val bulletData: BulletCombatData,
+    /** 对齐上游 GunData.recoil_push：射击后的物理推进四态数据。 */
+    public val recoilPush: GunRecoilPushData?,
 ) {
     /**
      * 获取基于 RPM 的射击间隔（毫秒）。
@@ -266,6 +269,8 @@ public class GunCombatData private constructor(
             val moveSpeedReload = moveSpeedObj?.getAsJsonPrimitive("reload")?.asFloat ?: 0f
             // hurt_bob_tweak_multiplier：被子弹击中时的视角晃动倍率（默认 0.05）；本轮仅解析留存，渲染链路后补
             val hurtBobTweakMultiplier = raw.getAsJsonPrimitive("hurt_bob_tweak_multiplier")?.asFloat ?: 0.05f
+            // recoil_push：射击后的物理推进四态数据（对齐上游 GunData.recoil_push）
+            val recoilPush = raw.safeGetObject("recoil_push")?.let(GunRecoilPushData::fromJson)
 
             val bulletObj = raw.safeGetObject("bullet")
             val extraDamageObj = bulletObj?.safeGetObject("extra_damage")
@@ -369,6 +374,7 @@ public class GunCombatData private constructor(
                 moveSpeedReload = moveSpeedReload,
                 hurtBobTweakMultiplier = hurtBobTweakMultiplier,
                 bulletData = bulletCombatData,
+                recoilPush = recoilPush,
             )
         }
     }
@@ -502,4 +508,67 @@ public class BulletCombatData(
 
     /** 计算子弹生存 tick 数 */
     public fun getLifeTicks(): Int = (lifeSecond * 20).toInt().coerceAtLeast(1)
+}
+
+/**
+ * 射击后的物理推进数据。对齐上游 GunRecoilPushData：
+ * 四态强度（地面/空中/潜行/趴下）、是否按弹丸数叠加、弹丸倍率，最终 clamp 到 0..4。
+ */
+public class GunRecoilPushData(
+    private val groundStrength: Double = 0.0,
+    private val airStrength: Double = 0.0,
+    private val sneakStrength: Double? = null,
+    private val crawlStrength: Double? = null,
+    public val perProjectile: Boolean = false,
+    private val projectileMultiplier: Double = 1.0,
+) {
+    public fun getGroundStrength(): Double = clampStrength(groundStrength)
+
+    public fun getAirStrength(): Double = clampStrength(airStrength)
+
+    public fun getSneakStrength(): Double = clampStrength(sneakStrength ?: groundStrength)
+
+    public fun getCrawlStrength(): Double = clampStrength(crawlStrength ?: groundStrength)
+
+    public fun getProjectileMultiplier(): Double = projectileMultiplier.coerceAtLeast(0.0)
+
+    /**
+     * 对齐上游 getFinalStrength(onGround, sneaking, crawling, bulletAmount)。
+     * 顺序：空中 → 趴下 → 潜行 → 地面；per_projectile 时乘 max(bulletAmount, 1) * projectile_multiplier。
+     */
+    public fun getFinalStrength(onGround: Boolean, sneaking: Boolean, crawling: Boolean, bulletAmount: Int): Double {
+        var strength = when {
+            !onGround -> getAirStrength()
+            crawling -> getCrawlStrength()
+            sneaking -> getSneakStrength()
+            else -> getGroundStrength()
+        }
+        if (perProjectile) {
+            strength *= maxOf(bulletAmount, 1) * getProjectileMultiplier()
+        }
+        return clampStrength(strength)
+    }
+
+    public companion object {
+        public const val MAX_RECOIL_PUSH_STRENGTH: Double = 4.0
+
+        @JvmStatic
+        public fun fromJson(json: JsonObject): GunRecoilPushData = GunRecoilPushData(
+            groundStrength = json.doubleOr("ground_strength", 0.0),
+            airStrength = json.doubleOr("air_strength", 0.0),
+            sneakStrength = json.nullableDoubleOr("sneak_strength"),
+            crawlStrength = json.nullableDoubleOr("crawl_strength"),
+            perProjectile = json.get("per_projectile")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false,
+            projectileMultiplier = json.doubleOr("projectile_multiplier", 1.0),
+        )
+
+        private fun clampStrength(strength: Double): Double =
+            strength.coerceIn(0.0, MAX_RECOIL_PUSH_STRENGTH)
+
+        private fun JsonObject.doubleOr(key: String, fallback: Double): Double =
+            get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble ?: fallback
+
+        private fun JsonObject.nullableDoubleOr(key: String): Double? =
+            get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
+    }
 }

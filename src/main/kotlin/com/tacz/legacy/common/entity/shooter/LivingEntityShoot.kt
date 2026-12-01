@@ -265,6 +265,9 @@ public class LivingEntityShoot(
             val pitchVal = pitch.get()
             val yawVal = yaw.get()
 
+            // 射击后坐力推进（仅服务端、仅玩家、四态强度按弹丸数叠加）
+            TACZRecoilPush.apply(shooter, gunItem, iGun, gunData, bulletAmount, pitchVal, yawVal)
+
             for (i in 0 until bulletAmount) {
                 val isTracer = bulletData.hasTracerAmmo() && nextBulletIsTracer(bulletData.tracerCountInterval)
                 val bullet = EntityKineticBullet(

@@ -210,6 +210,7 @@
   "tooltip.tacz.attachment.aim_speed.decrease": "- Aiming Movement Speed",
   "tooltip.tacz.attachment.reload_speed.increase": "+ Reload Movement Speed",
   "tooltip.tacz.attachment.reload_speed.decrease": "- Reload Movement Speed",
+  "tooltip.tacz.attachment.recoil_push": "+ Recoil Propulsion",
   "tooltip.tacz.attachment.silence": "+ Silence",
   "tooltip.tacz.attachment.ignite.entity": "+ Ignite Entity",
   "tooltip.tacz.attachment.ignite.block": "+ Ignite Block",
