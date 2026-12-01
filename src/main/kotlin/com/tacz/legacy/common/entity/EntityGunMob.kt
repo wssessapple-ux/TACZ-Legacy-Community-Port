@@ -2,6 +2,7 @@ package com.tacz.legacy.common.entity
 
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
+import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.ai.GoalGunAttack
 import com.tacz.legacy.common.item.BlueprintItem
 import com.tacz.legacy.common.item.LegacyItems
@@ -57,7 +58,6 @@ internal class EntityGunMob : EntityMob {
         /** 怪物作战储备折合的弹匣数（有限、不回充，打空即进入空仓）。 */
         private const val RESERVE_MAGAZINE_COUNT = 8
 
-        private const val ELITE_MAX_HEALTH = 40.0
         private const val ELITE_ATTACK_DAMAGE = 4.0
         private const val ELITE_MOVE_SPEED = 0.28
         private const val ELITE_FOLLOW_RANGE = 18.0
@@ -111,12 +111,15 @@ internal class EntityGunMob : EntityMob {
         if (isElite) TextComponentTranslation("entity.tacz.gun_mob_elite.name")
         else super.getDisplayName()
 
-    /** 精英（头目）属性覆盖：更高血量、伤害、移速与追击范围。 */
+    /** 精英（头目）属性覆盖：更高血量、伤害、移速与追击范围，另配护甲缓冲。 */
     private fun applyEliteAttributes() {
-        getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).baseValue = ELITE_MAX_HEALTH
+        val serverConfig = LegacyConfigManager.server
+        getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).baseValue = serverConfig.eliteMaxHealth.toDouble()
         getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).baseValue = ELITE_ATTACK_DAMAGE
         getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).baseValue = ELITE_MOVE_SPEED
         getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).baseValue = ELITE_FOLLOW_RANGE
+        getEntityAttribute(SharedMonsterAttributes.ARMOR).baseValue = serverConfig.eliteArmor.toDouble()
+        getEntityAttribute(SharedMonsterAttributes.ARMOR_TOUGHNESS).baseValue = serverConfig.eliteArmorToughness.toDouble()
         health = maxHealth
     }
 

@@ -88,6 +88,12 @@ internal data class ServerConfigValues(
     var chunkLoaderLimitPerPlayer: Int = 3,
     var bossKillEntities: List<String> = emptyList(),
     var multiKillWindowSecond: Double = 5.0,
+    var eliteMaxHealth: Int = 56,
+    var eliteDamageReduction: Double = 0.65,
+    var eliteArmor: Int = 12,
+    var eliteArmorToughness: Int = 2,
+    var eliteHeadShotCap: Double = 1.4,
+    var eliteExplosionResistance: Double = 0.60,
 )
 
 internal enum class ServerToggleKey(
@@ -417,6 +423,31 @@ internal object LegacyConfigManager {
             server.multiKillWindowSecond = cfg.getFloat(
                 "MultiKillWindowSecond", "misc", 5.0f, 1.0f, 60.0f,
                 "Time window (seconds) in which consecutive kills by the same attacker count as a multi-kill."
+            ).toDouble()
+
+            server.eliteMaxHealth = cfg.getInt(
+                "EliteMaxHealth", "mob", 56, 1, Int.MAX_VALUE,
+                "Max health of the elite gun mob (head unit, 2 per heart)."
+            )
+            server.eliteDamageReduction = cfg.getFloat(
+                "EliteDamageReduction", "mob", 0.65f, 0.05f, 1.0f,
+                "Damage multiplier applied to every hit taken by the elite gun mob. 1.0 = no reduction, 0.65 = takes 65% damage."
+            ).toDouble()
+            server.eliteArmor = cfg.getInt(
+                "EliteArmor", "mob", 12, 0, 30,
+                "Base armor value of the elite gun mob (reduces non-piercing bullet damage)."
+            )
+            server.eliteArmorToughness = cfg.getInt(
+                "EliteArmorToughness", "mob", 2, 0, 20,
+                "Armor toughness of the elite gun mob, reducing armor wear from high-damage hits."
+            )
+            server.eliteHeadShotCap = cfg.getFloat(
+                "EliteHeadShotCap", "mob", 1.4f, 1.0f, 5.0f,
+                "Headshot multiplier cap for the elite gun mob; the gun pack multiplier is clamped to this value."
+            ).toDouble()
+            server.eliteExplosionResistance = cfg.getFloat(
+                "EliteExplosionResistance", "mob", 0.60f, 0.0f, 1.0f,
+                "Explosion damage multiplier for the elite gun mob. 1.0 = full explosion damage, 0.60 = takes 60%."
             ).toDouble()
             server.enableTableFilter = cfg.getBoolean(
                 "EnableDefaultGunSmithTableFilter", "misc", true,

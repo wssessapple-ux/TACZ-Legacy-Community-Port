@@ -839,8 +839,11 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         if (totalDamage <= 0.0f) {
             return HitFeedbackResult(false, 0.0f, 1.0f, headShot)
         }
-        val headShotDamage = if (headShot) totalDamage * headShotMultiplier else totalDamage
-        val damageSplit = splitDamage(headShotDamage)
+        // 精英层级缓冲：爆头倍率先封顶，再套自研层级减伤（对穿甲段/普通段统一打折）。
+        val effHsMultiplier = GunMobCombatProfile.effectiveHeadShotMultiplier(target, headShotMultiplier)
+        val headShotDamage = if (headShot) totalDamage * effHsMultiplier else totalDamage
+        val reducedDamage = (headShotDamage * GunMobCombatProfile.damageReduction(target).toFloat()).coerceAtLeast(0.0f)
+        val damageSplit = splitDamage(reducedDamage)
         if (target is EntityLivingBase) {
             target.hurtResistantTime = 0
         }
@@ -870,7 +873,7 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         return HitFeedbackResult(
             appliedDamage = applied,
             baseDamage = totalDamage,
-            headShotMultiplier = if (headShot) headShotMultiplier else 1.0f,
+            headShotMultiplier = if (headShot) effHsMultiplier else 1.0f,
             headShot = headShot,
         )
     }

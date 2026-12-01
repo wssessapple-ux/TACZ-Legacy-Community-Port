@@ -146,7 +146,10 @@ internal class LegacyProjectileExplosion(
                 continue
             }
             val impact = (1.0 - strength).coerceAtLeast(0.0)
-            val damageAmount = (impact * damagePower).toFloat().coerceAtLeast(0.0f)
+            // 精英爆炸缓冲：先乘爆炸抗性，再套层级减伤；非持枪怪系数为 1.0，不受影响。
+            val explosionFactor = GunMobCombatProfile.explosionResistance(entity) *
+                GunMobCombatProfile.damageReduction(entity)
+            val damageAmount = (impact * damagePower * explosionFactor).toFloat().coerceAtLeast(0.0f)
             if (damageAmount > 0.0f) {
                 // [0.6.4-REV] 伤害施加诊断：区分 attackEntityFrom 返回 false 的具体原因。
                 // applied=false 时只有几种可能：isEntityInvulnerable / 已死 / world.isRemote / ForgeHooks 取消 / 无敌帧半血递减。
