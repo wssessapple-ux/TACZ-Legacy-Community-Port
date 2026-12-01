@@ -141,6 +141,12 @@ internal object TACZGuiModelPreviewRenderer {
             GlStateManager.SourceFactor.ONE,
             GlStateManager.DestFactor.ZERO,
         )
+        // enable_transparency：半透明枪模型在 GUI 预览里同样关闭 alpha test，否则贴图 alpha 被裁成硬边。
+        if (displayInstance.isEnableTransparency) {
+            GlStateManager.disableAlpha()
+        } else {
+            GlStateManager.enableAlpha()
+        }
 
         displayInstance.setActiveGunTexture(textureLocation)
         model.renderHand = false
@@ -157,6 +163,7 @@ internal object TACZGuiModelPreviewRenderer {
         model.cleanAnimationTransform()
         model.cleanCameraAnimationTransform()
 
+        GlStateManager.enableAlpha()
         GlStateManager.enableCull()
         GlStateManager.disableBlend()
         GlStateManager.disableRescaleNormal()

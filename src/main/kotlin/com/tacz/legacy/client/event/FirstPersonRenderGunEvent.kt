@@ -563,6 +563,14 @@ internal object FirstPersonRenderGunEvent {
                 GlStateManager.SourceFactor.ONE,
                 GlStateManager.DestFactor.ZERO,
             )
+            // enable_transparency：关掉 alpha test 让半透明贴图像素参与混合；普通枪保持 alpha test。
+            // 审计 B8：出口按进入时的原值恢复，不无条件 enableAlpha。
+            val previousAlphaTest = GL11.glGetBoolean(GL11.GL_ALPHA_TEST)
+            if (prepared.displayInstance.isEnableTransparency) {
+                GlStateManager.disableAlpha()
+            } else {
+                GlStateManager.enableAlpha()
+            }
 
             try {
                 if (!bloomOnly && !loggedFirstPersonRender) {
@@ -599,6 +607,7 @@ internal object FirstPersonRenderGunEvent {
                     MuzzleFlashRender.isSelf = false
                     ShellRender.isSelf = false
                 }
+                if (previousAlphaTest) GlStateManager.enableAlpha() else GlStateManager.disableAlpha()
                 GlStateManager.disableBlend()
                 GlStateManager.disableRescaleNormal()
             }

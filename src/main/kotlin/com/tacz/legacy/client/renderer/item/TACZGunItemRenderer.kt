@@ -77,6 +77,20 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
             return
         }
 
+        // 副手枪械显示开关：offhand_show 为布尔 false 时不再绘制副手的枪模型。
+        // 不能只看 FIRST_PERSON_LEFT_HAND：左手模式下副手的 transform 会变成 RIGHT_HAND，
+        // 只看 transform 会漏掉；这里用“渲染的栈就是本地玩家副手栈”判断，并限制在手部上下文，
+        // 避免把物品栏里的副手图标也一起隐藏。
+        val localPlayer = Minecraft.getMinecraft().player
+        val isHeldOffhand = localPlayer != null && stack === localPlayer.heldItemOffhand
+        val isHandContext = transformType == ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND ||
+            transformType == ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND ||
+            transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_LEFT_HAND ||
+            transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_RIGHT_HAND
+        if (isHandContext && isHeldOffhand && !display.offhandShow.isVisible) {
+            return
+        }
+
         // Item presentation contexts → flat slot texture
         if (TACZPerspectiveAwareBakedModel.isItemPresentationContext(transformType)) {
             renderSlotTexture(display)
@@ -159,6 +173,16 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
             GlStateManager.DestFactor.ZERO,
         )
 
+        // enable_transparency：半透明枪模型关闭 alpha test，让贴图 alpha 参与混合；
+        // 普通枪保持 alpha test。审计 B8：进来记下调用方原值，出口按原值恢复，不无条件 enableAlpha。
+        val enableTransparency = displayInstance?.isEnableTransparency ?: display.enablesTransparency()
+        val previousAlphaTest = GL11.glGetBoolean(GL11.GL_ALPHA_TEST)
+        if (enableTransparency) {
+            GlStateManager.disableAlpha()
+        } else {
+            GlStateManager.enableAlpha()
+        }
+
         displayInstance?.setActiveGunTexture(registeredTexture)
         if (runtimeModel != null) {
             runtimeModel.renderHand = false
@@ -193,6 +217,7 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
             }
         }
 
+        if (previousAlphaTest) GlStateManager.enableAlpha() else GlStateManager.disableAlpha()
         GlStateManager.disableBlend()
         GlStateManager.disableRescaleNormal()
         GlStateManager.popMatrix()

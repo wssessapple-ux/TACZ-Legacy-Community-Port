@@ -59,6 +59,7 @@ public class GunDisplayInstance {
     private AmmoCountStyle ammoCountStyle = AmmoCountStyle.NORMAL;
     private @Nullable LaserConfig laserConfig;
     private boolean playerAnimator3rdFixedHand = false;
+    private boolean enableTransparency = false;
 
     private GunDisplayInstance() {}
 
@@ -81,6 +82,7 @@ public class GunDisplayInstance {
             instance.showCrosshair = display.isShowCrosshair();
             instance.ammoCountStyle = display.getAmmoCountStyle();
             instance.playerAnimator3rdFixedHand = display.is3rdFixedHand();
+            instance.enableTransparency = display.enablesTransparency();
             return instance;
         } catch (Exception e) {
             TACZLegacy.logger.warn("Failed to create GunDisplayInstance: {}", e.getMessage());
@@ -277,6 +279,10 @@ public class GunDisplayInstance {
 
     public Map<String, SoundData> getSounds() {
         return sounds;
+    }
+
+    public boolean isEnableTransparency() {
+        return enableTransparency;
     }
 
     @Nullable
