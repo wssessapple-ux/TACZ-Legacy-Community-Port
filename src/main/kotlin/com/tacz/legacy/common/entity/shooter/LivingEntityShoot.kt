@@ -3,6 +3,7 @@
 import com.tacz.legacy.api.DefaultAssets
 import com.tacz.legacy.api.entity.ShootResult
 import com.tacz.legacy.api.event.GunFireEvent
+import com.tacz.legacy.api.event.GunFirePostEvent
 import com.tacz.legacy.api.event.GunShootEvent
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
@@ -11,6 +12,7 @@ import com.tacz.legacy.common.item.ModernKineticGunItem
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageGunFire
+import com.tacz.legacy.common.network.message.event.ServerMessageGunFirePost
 import com.tacz.legacy.common.network.message.event.ServerMessageGunShoot
 import com.tacz.legacy.common.network.message.event.ServerMessageSyncBaseTimestamp
 import com.tacz.legacy.common.resource.BoltType
@@ -302,6 +304,10 @@ public class LivingEntityShoot(
                 )
                 shooter.world.spawnEntity(bullet)
             }
+
+            // 成功击发后才发布后置事件，并让追踪客户端补发 CLIENT 侧事件。
+            MinecraftForge.EVENT_BUS.post(GunFirePostEvent(shooter, gunItem, Side.SERVER))
+            TACZNetworkHandler.sendToTrackingEntity(ServerMessageGunFirePost(shooter.entityId, gunItem), shooter)
         }
 
         return true

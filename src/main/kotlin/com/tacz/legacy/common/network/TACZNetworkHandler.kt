@@ -58,6 +58,8 @@ public object TACZNetworkHandler {
         registerS2C(ServerMessageGunFire.Handler::class.java, ServerMessageGunFire::class.java)
         registerS2C(ServerMessageGunDraw.Handler::class.java, ServerMessageGunDraw::class.java)
         registerS2C(ServerMessageGunFireSelect.Handler::class.java, ServerMessageGunFireSelect::class.java)
+        registerS2C(ServerMessageGunFirePost.Handler::class.java, ServerMessageGunFirePost::class.java)
+        registerS2C(ServerMessageGunFinishReload.Handler::class.java, ServerMessageGunFinishReload::class.java)
         registerS2C(ServerMessageGunHurt.Handler::class.java, ServerMessageGunHurt::class.java)
         registerS2C(ServerMessageGunKill.Handler::class.java, ServerMessageGunKill::class.java)
         registerS2C(ServerMessageRefreshRefitScreen.Handler::class.java, ServerMessageRefreshRefitScreen::class.java)

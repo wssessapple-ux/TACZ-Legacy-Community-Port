@@ -1,6 +1,7 @@
 ﻿package com.tacz.legacy.common.entity
 
 import com.tacz.legacy.TACZLegacy
+import com.tacz.legacy.api.event.AmmoHitBlockEvent
 import com.tacz.legacy.api.event.EntityHurtByGunEvent
 import com.tacz.legacy.api.event.EntityKillByGunEvent
 import com.tacz.legacy.api.modifier.Modifier
@@ -507,6 +508,9 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
             }
             RayTraceResult.Type.BLOCK -> {
                 val hitPos = result.hitVec ?: Vec3d(posX, posY, posZ)
+                val state = world.getBlockState(result.blockPos)
+                // 命中方块响应与特效之前发布可取消事件；取消则本次命中不再产生后续方块处理。
+                if (MinecraftForge.EVENT_BUS.post(AmmoHitBlockEvent(world, result, state, this, gunId, ammoId, gunDisplayId))) return
                 if (hasExplosion) {
                     triggerExplosion(hitPos)
                     setDead()

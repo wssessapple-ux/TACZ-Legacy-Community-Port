@@ -8,11 +8,13 @@ import com.tacz.legacy.api.entity.IGunOperator
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.api.item.gun.FireMode
+import com.tacz.legacy.api.event.AttachmentPropertyEvent
 import com.tacz.legacy.api.modifier.Modifier
 import com.tacz.legacy.api.modifier.ParameterizedCachePair
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.item.ItemStack
 import net.minecraft.util.ResourceLocation
+import net.minecraftforge.common.MinecraftForge
 import org.apache.commons.math3.analysis.interpolation.SplineInterpolator
 import org.apache.commons.math3.analysis.polynomials.PolynomialSplineFunction
 import kotlin.math.abs
@@ -66,14 +68,15 @@ internal object TACZGunPropertyResolver {
         }
     }
 
-    /** 兼容层 ③ C1-5：子弹战斗属性 modifier 的集合（armor_ignore/head_shot/pierce/damage/ammo_speed/effective_range）。 */
+    /** 兼容层 ③ C1-5：子弹战斗属性 modifier 的集合（armor_ignore/head_shot/pierce/knockback/damage/ammo_speed/effective_range）。 */
     internal data class AttachmentModifierLists(
-        val armorIgnore: List<Modifier>,
-        val headShot: List<Modifier>,
-        val pierce: List<Modifier>,
-        val damage: List<Modifier>,
-        val ammoSpeed: List<Modifier>,
-        val effectiveRange: List<Modifier>,
+        val armorIgnore: MutableList<Modifier>,
+        val headShot: MutableList<Modifier>,
+        val pierce: MutableList<Modifier>,
+        val knockback: MutableList<Modifier>,
+        val damage: MutableList<Modifier>,
+        val ammoSpeed: MutableList<Modifier>,
+        val effectiveRange: MutableList<Modifier>,
         // 兼容层 ③ C2-exp：explosion 在解析期已由 TACZExplosionModifierReader 转成 typed 值
         val explosion: List<TACZExplosionModifierValue>,
     )
@@ -82,18 +85,41 @@ internal object TACZGunPropertyResolver {
     internal fun collectAttachmentModifiers(stack: ItemStack, iGun: IGun): AttachmentModifierLists {
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
         val attachmentIds = collectAttachmentIds(stack, iGun)
-        return AttachmentModifierLists(
-            armorIgnore = collectNumericModifiers(snapshot, attachmentIds, "armor_ignore"),
-            headShot = collectNumericModifiers(snapshot, attachmentIds, "head_shot"),
-            pierce = collectNumericModifiers(snapshot, attachmentIds, "pierce"),
-            damage = collectNumericModifiers(snapshot, attachmentIds, "damage"),
-            ammoSpeed = collectNumericModifiers(snapshot, attachmentIds, "ammo_speed"),
-            effectiveRange = collectNumericModifiers(snapshot, attachmentIds, "effective_range"),
+        // 可变列表供 AttachmentPropertyEvent 消费者直接增删（与返回值共享引用）。
+        val armorIgnore = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "armor_ignore"))
+        val headShot = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "head_shot"))
+        val pierce = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "pierce"))
+        val knockback = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "knockback"))
+        val damage = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "damage"))
+        val ammoSpeed = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "ammo_speed"))
+        val effectiveRange = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "effective_range"))
+        val collected = AttachmentModifierLists(
+            armorIgnore = armorIgnore,
+            headShot = headShot,
+            pierce = pierce,
+            knockback = knockback,
+            damage = damage,
+            ammoSpeed = ammoSpeed,
+            effectiveRange = effectiveRange,
             // C2-exp：explosion 整份走 snapshot 直接索引（无 C10 独占替换时即生效 data）
             explosion = attachmentIds.mapNotNull { attachmentId ->
                 snapshot.attachments[attachmentId]?.data?.modifiers?.get("explosion")?.getValue() as? TACZExplosionModifierValue
             },
         )
+        // 上游 AttachmentPropertyManager.postChangeEvent 等价——收集完成后广播，其他模组可增删 modifier。
+        MinecraftForge.EVENT_BUS.post(
+            AttachmentPropertyEvent(
+                gunItem = stack,
+                armorIgnore = armorIgnore,
+                headShot = headShot,
+                pierce = pierce,
+                knockback = knockback,
+                damage = damage,
+                ammoSpeed = ammoSpeed,
+                effectiveRange = effectiveRange,
+            ),
+        )
+        return collected
     }
 
     /** 兼容层 ③ C1-3/C1-4：按单个属性键收集当前枪配件的 numeric modifier（射速、开镜时长等）。 */

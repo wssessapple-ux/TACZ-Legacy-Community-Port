@@ -4,6 +4,7 @@ import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.api.entity.IGunOperator
 import com.tacz.legacy.api.entity.ShootResult
 import com.tacz.legacy.api.event.GunFireEvent
+import com.tacz.legacy.api.event.GunFirePostEvent
 import com.tacz.legacy.api.event.GunShootEvent
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
@@ -198,6 +199,7 @@ internal object LegacyClientShootCoordinator {
             // Record shoot timestamp for procedural recoil/sway animation
             FirstPersonRenderGunEvent.onShoot()
             TACZCameraRecoilHandler.onLocalGunFire(player, stack)
+            MinecraftForge.EVENT_BUS.post(GunFirePostEvent(player, stack, Side.CLIENT))
         }
 
         // 点射模式：调度后续动画/音效
@@ -257,6 +259,7 @@ internal object LegacyClientShootCoordinator {
                         }
                         FirstPersonRenderGunEvent.onShoot()
                         TACZCameraRecoilHandler.onLocalGunFire(player, stack)
+                        MinecraftForge.EVENT_BUS.post(GunFirePostEvent(player, stack, Side.CLIENT))
                     }
                 }
                 counter.incrementAndGet()

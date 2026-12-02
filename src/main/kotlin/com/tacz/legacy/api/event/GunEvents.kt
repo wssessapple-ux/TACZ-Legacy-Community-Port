@@ -189,3 +189,46 @@ public class EntityKillByGunEvent(
     public val amount: Float
         get() = if (isHeadShot) baseDamage * headShotMultiplier else baseDamage
 }
+
+/**
+ * 射击成功后触发的通知事件，不可取消（对齐上游 GunFirePostEvent）。
+ * 服务端击发后发布，并通过 S2C 让客户端也发布一次 CLIENT 侧事件。
+ *
+ * @property shooter 发起射击的实体。
+ * @property gunItemStack 射击时手持的枪物品栈。
+ * @property logicalSide 事件触发所在逻辑端。
+ */
+public class GunFirePostEvent(
+    public val shooter: EntityLivingBase,
+    public val gunItemStack: ItemStack,
+    public val logicalSide: Side,
+) : Event()
+
+/**
+ * 换弹流程结束或被打断后触发一次，不可取消（对齐上游 GunFinishReloadEvent）。
+ * 此时弹药已经结算；服务端在换弹状态退出时发布，并通过 S2C 同步给客户端。
+ *
+ * @property entity 结束换弹的实体。
+ * @property gunItemStack 换弹的枪物品栈。
+ * @property logicalSide 事件触发所在逻辑端。
+ */
+public class GunFinishReloadEvent(
+    public val entity: EntityLivingBase,
+    public val gunItemStack: ItemStack,
+    public val logicalSide: Side,
+) : Event()
+
+/**
+ * 生物切换枪械开火模式时触发的事件（对齐上游 GunFireSelectEvent）。
+ * 取消 → 不切换模式、不发 ServerMessageGunFireSelect。
+ *
+ * @property shooter 发起切模式的实体。
+ * @property gunItemStack 手持的枪物品栈。
+ * @property logicalSide 事件触发所在逻辑端。
+ */
+@Cancelable
+public class GunFireSelectEvent(
+    public val shooter: EntityLivingBase,
+    public val gunItemStack: ItemStack,
+    public val logicalSide: Side,
+) : Event()

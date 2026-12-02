@@ -3,10 +3,12 @@ package com.tacz.legacy.common.entity.shooter
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.api.entity.ReloadState
 import com.tacz.legacy.api.entity.ShootResult
+import com.tacz.legacy.api.event.GunFinishReloadEvent
 import com.tacz.legacy.api.event.GunReloadEvent
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
 import com.tacz.legacy.common.network.TACZNetworkHandler
+import com.tacz.legacy.common.network.message.event.ServerMessageGunFinishReload
 import com.tacz.legacy.common.network.message.event.ServerMessageReload
 import com.tacz.legacy.common.network.message.event.ServerMessageShootState
 import com.tacz.legacy.common.resource.BoltType
@@ -128,6 +130,7 @@ public class LivingEntityReload(
      */
     public fun tickReload() {
         if (data.reloadTimestamp == -1L) return
+        val wasReloading = data.reloadStateType.isReloading()
         val supplier = data.currentGunItem ?: return
         val currentGunItem = supplier.get()
         val iGun = currentGunItem.item as? IGun ?: return
@@ -169,6 +172,15 @@ public class LivingEntityReload(
         data.reloadStateType = result.stateType
         if (!result.stateType.isReloading()) {
             data.reloadTimestamp = -1L
+        }
+        // 换弹结束（自然结束或脚本判定结束）后发布一次结束事件，并同步给客户端。
+        if (wasReloading && !result.stateType.isReloading() && !shooter.world.isRemote && !currentGunItem.isEmpty) {
+            MinecraftForge.EVENT_BUS.post(GunFinishReloadEvent(shooter, currentGunItem, Side.SERVER))
+            val finishMsg = ServerMessageGunFinishReload(shooter.entityId, currentGunItem)
+            TACZNetworkHandler.sendToTrackingEntity(finishMsg, shooter)
+            if (shooter is EntityPlayerMP) {
+                TACZNetworkHandler.sendToPlayer(finishMsg, shooter)
+            }
         }
     }
 
