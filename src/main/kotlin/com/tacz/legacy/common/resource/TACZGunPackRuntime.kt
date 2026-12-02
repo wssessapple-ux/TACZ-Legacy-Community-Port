@@ -770,7 +770,7 @@ internal object TACZGunPackScanner {
                     } else {
                         TACZOverlayPackSource(local, remoteOverride)
                     }
-                    source.use { loadPack(it, candidate.name, result) }
+                    source.use { loadPack(it, candidate.name, candidate, result) }
                 }
                 else -> ZipFile(candidate).use { zipFile ->
                     TACZZipPackSource(candidate, zipFile).use { local ->
@@ -779,7 +779,7 @@ internal object TACZGunPackScanner {
                         } else {
                             TACZOverlayPackSource(local, remoteOverride)
                         }
-                        source.use { loadPack(it, candidate.name, result) }
+                        source.use { loadPack(it, candidate.name, candidate, result) }
                     }
                 }
             }
@@ -794,7 +794,7 @@ internal object TACZGunPackScanner {
     private fun scanRemotePack(packName: String, entries: Map<String, String>): PackParseResult {
         val result = PackParseResult()
         runCatching {
-            TACZMemoryPackSource(entries).use { loadPack(it, packName, result) }
+            TACZMemoryPackSource(entries).use { loadPack(it, packName, null, result) }
         }.onFailure { throwable ->
             TACZLegacy.logger.warn("[GunPackRuntime] Skipping remote pack {} due to load failure.", packName, throwable)
             result.issues += "Remote pack $packName skipped because it could not be read safely (${throwable.message ?: throwable.javaClass.simpleName})."
@@ -805,6 +805,7 @@ internal object TACZGunPackScanner {
     private fun loadPack(
         source: TACZPackSource,
         displayName: String,
+        packFile: File?,
         result: PackParseResult,
     ): Unit {
         val packMetaText = source.readText("gunpack.meta.json") ?: return
@@ -990,7 +991,9 @@ internal object TACZGunPackScanner {
 
         result.packs[displayName] = TACZLoadedPack(
             meta = meta,
-            sourceFile = File(displayName),
+            // 本地目录/zip 包必须保留绝对路径，客户端资产/音频靠它定位包目录；
+            // 远程内存包无本地文件，回退占位名（落盘 reload 后会走本地目录分支）。
+            sourceFile = packFile ?: File(displayName),
             infoByNamespace = packInfoByNamespace,
             rawFiles = syncableFiles,
         )
