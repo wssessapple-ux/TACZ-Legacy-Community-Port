@@ -8,8 +8,8 @@ import kotlin.comparisons.minOf
  * 持枪怪物的身板档位。
  *
  * [PLAIN] 为非持枪怪（玩家、其他原版生物等），不享受任何层级缓冲；
- * [SENTRY] 普通前代军伍，维持原版受击口径；
- * [ELITE] 精英头目，按 server 配置套层级减伤、爆头封顶与爆炸抗性。
+ * [SENTRY] 普通怪，维持原版受击口径；
+ * [ELITE] 精英，按 server 配置套层级减伤、爆头封顶与爆炸抗性。
  */
 internal enum class GunMobTier {
     PLAIN,

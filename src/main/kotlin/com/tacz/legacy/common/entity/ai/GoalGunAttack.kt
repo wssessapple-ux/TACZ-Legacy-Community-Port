@@ -46,7 +46,7 @@ internal class GoalGunAttack(private val mob: EntityGunMob) : EntityAIBase() {
         private const val MOVE_SPEED: Double = 1.0
         /** 基础瞄准抖动（角度，度），随距离放大。 */
         private const val BASE_INACCURACY_DEG: Double = 1.0
-        /** 精英头目瞄准收窄系数。 */
+        /** 精英瞄准收窄系数。 */
         private const val ELITE_ACCURACY_FACTOR: Double = 0.75
         /** 走位落点到自身的水平偏移（格）。 */
         private const val STRAFE_OFFSET: Double = 3.0

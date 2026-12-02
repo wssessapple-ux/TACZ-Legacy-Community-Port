@@ -8,7 +8,6 @@ import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.ai.DefaultGunMobBrain
 import com.tacz.legacy.common.entity.ai.GoalGunAttack
-import com.tacz.legacy.common.item.BlueprintItem
 import com.tacz.legacy.common.item.LegacyItems
 import com.tacz.legacy.common.resource.BoltType
 import com.tacz.legacy.common.resource.GunDataAccessor
@@ -49,7 +48,7 @@ internal class EntityGunMob : EntityMob, IGunMobBrainHolder {
     internal var gunId: ResourceLocation? = null
         private set
 
-    /** 是否为精英（头目）前代军伍：属性更高，死亡额外掉落高阶制式图纸。 */
+    /** 是否为精英：属性更高，死亡必掉缴获枪。 */
     internal var isElite: Boolean = false
         private set
 
@@ -75,12 +74,12 @@ internal class EntityGunMob : EntityMob, IGunMobBrainHolder {
         private const val ELITE_MOVE_SPEED = 0.28
         private const val ELITE_FOLLOW_RANGE = 18.0
 
-        /** 普通哨兵可用枪种：手枪 / 冲锋枪 / 突击步枪。 */
+        /** 普通怪可用枪种：手枪 / 冲锋枪 / 突击步枪。 */
         private val SENTRY_GUN_TYPES = setOf("pistol", "smg", "rifle")
-        /** 精英头目重火力池：火箭筒 / 狙击枪 / 重机枪。 */
+        /** 精英重火力池：火箭筒 / 狙击枪 / 重机枪。 */
         private val ELITE_GUN_TYPES = setOf("rpg", "sniper", "mg")
 
-        /** 普通哨兵缴获枪掉落概率；精英头目必掉。 */
+        /** 普通怪缴获枪掉落概率；精英必掉。 */
         private const val SENTRY_DROP_GUN_CHANCE = 0.30
     }
 
@@ -113,18 +112,20 @@ internal class EntityGunMob : EntityMob, IGunMobBrainHolder {
         val data = super.onInitialSpawn(difficulty, livingdata)
         if (isElite) {
             applyEliteAttributes()
-            setAlwaysRenderNameTag(true)
         }
         equipDefaultGun()
         return data
     }
 
-    /** 精英头顶称号走翻译键，经 [TextComponentTranslation] 在客户端按当前语言解析。 */
+    /**
+     * 精英专属显示名走翻译键，经 [TextComponentTranslation] 在客户端按当前语言解析。
+     * 仅用于击杀播报 / 聊天等文本解析；实体头顶不常显名牌（与普通小兵一致）。
+     */
     override fun getDisplayName(): ITextComponent =
         if (isElite) TextComponentTranslation("entity.tacz.gun_mob_elite.name")
         else super.getDisplayName()
 
-    /** 精英（头目）属性覆盖：更高血量、伤害、移速与追击范围，另配护甲缓冲。 */
+    /** 精英属性覆盖：更高血量、伤害、移速与追击范围，另配护甲缓冲。 */
     private fun applyEliteAttributes() {
         val serverConfig = LegacyConfigManager.server
         getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).baseValue = serverConfig.eliteMaxHealth.toDouble()
@@ -154,27 +155,23 @@ internal class EntityGunMob : EntityMob, IGunMobBrainHolder {
     /**
      * 死亡掉落：不丢手上这把带 dummy 作战储备的 stack（那是怪物运行时弹药，不能外泄给玩家），
      * 改为按手上同一枪型新建一把干净缴获枪：标准弹匣、无 dummy 储备、无过热/作战状态。
-     * 普通哨兵按概率掉落，精英头目必掉；概率与弹匣初始量后续接入配置。
+     * 普通怪按概率掉落，精英必掉；概率与弹匣初始量后续接入配置。
      */
     override fun dropEquipment(wasRecentlyHit: Boolean, lootingModifier: Int) {
         val held = equippedGunStack()
         val id = held?.let { (it.item as IGun).getGunId(it) } ?: resolveGunId() ?: return
-        // 精英头目必掉缴获枪；普通哨兵按概率掉落，避免打死就刷一把枪、跳过枪包获取节奏。
+        // 精英必掉缴获枪；普通怪按概率掉落，避免打死就刷一把枪、跳过枪包获取节奏。
         if (isElite || rand.nextFloat() <= SENTRY_DROP_GUN_CHANCE) {
             val clean = createCleanGunStack(id)
             if (!clean.isEmpty) {
                 entityDropItem(clean, 0.0F)
             }
         }
-        // 精英（头目）额外掉落一张指向自身枪型的高阶制式图纸。
-        if (isElite) {
-            entityDropItem(BlueprintItem.create(id, BlueprintItem.TIER_ELITE), 0.0F)
-        }
     }
 
     /**
      * 解析实体使用的枪型：优先显式指定的 [gunId]；否则按身份在对应枪种池里随机挑一把。
-     * 普通哨兵出手枪/冲锋枪/突击步枪，精英头目出火箭筒/狙击/重机枪；目标池为空时退回全池随机，
+     * 普通怪出手枪/冲锋枪/突击步枪，精英出火箭筒/狙击/重机枪；目标池为空时退回全池随机，
      * 全池也为空则空手出生，避免引用枪包里不存在的占位 ID。
      */
     private fun resolveGunId(): ResourceLocation? {
