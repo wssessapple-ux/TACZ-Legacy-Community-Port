@@ -17,6 +17,7 @@ import com.tacz.legacy.common.resource.BoltType
 import com.tacz.legacy.common.resource.BulletCombatData
 import com.tacz.legacy.common.resource.GunCombatData
 import com.tacz.legacy.common.resource.GunDataAccessor
+import com.tacz.legacy.common.resource.LuaSafeCoerce
 import com.tacz.legacy.common.resource.TACZGunSoundRouting
 import com.tacz.legacy.common.resource.TACZGunPackPresentation
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
@@ -145,7 +146,7 @@ public class LivingEntityShoot(
         if (shootFunc != null) {
             // 脚本接管射击逻辑
             val api = TACZGunScriptAPI.create(shooter, data, currentGunItem, pitch, yaw)
-            shootFunc.call(org.luaj.vm2.lib.jse.CoerceJavaToLua.coerce(api))
+            shootFunc.call(LuaSafeCoerce.coerce(api))
         } else {
             // 默认射击路径
             executeShoot(currentGunItem, iGun, gunData, pitch, yaw)

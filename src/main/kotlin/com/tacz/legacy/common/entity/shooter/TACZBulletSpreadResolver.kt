@@ -4,9 +4,9 @@ import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.common.entity.EntityKineticBullet
 import com.tacz.legacy.common.resource.GunCombatData
 import com.tacz.legacy.common.resource.TACZGunPropertyResolver
+import com.tacz.legacy.common.resource.LuaSafeCoerce
 import org.luaj.vm2.LuaTable
 import org.luaj.vm2.LuaValue
-import org.luaj.vm2.lib.jse.CoerceJavaToLua
 
 internal object TACZBulletSpreadResolver {
     internal fun resolveBulletAmount(gunItem: net.minecraft.item.ItemStack, iGun: IGun, gunData: GunCombatData): Int {
@@ -50,7 +50,7 @@ internal object TACZBulletSpreadResolver {
         val function = TACZGunScriptAPI.checkFunction(script, "calcSpread") ?: return false
         val api = existingApi ?: TACZGunScriptAPI.create(shooter, dataHolder, gunItem)
         val luaValue = function.call(
-            CoerceJavaToLua.coerce(api),
+            LuaSafeCoerce.coerce(api),
             LuaValue.valueOf(bulletIndex),
             LuaValue.valueOf(inaccuracy.toDouble()),
         )

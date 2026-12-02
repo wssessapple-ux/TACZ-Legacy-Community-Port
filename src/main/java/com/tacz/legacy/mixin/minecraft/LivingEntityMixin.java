@@ -8,6 +8,7 @@ import com.tacz.legacy.api.item.IGun;
 import com.tacz.legacy.common.entity.shooter.*;
 import com.tacz.legacy.common.resource.GunDataAccessor;
 import com.tacz.legacy.common.resource.GunCombatData;
+import com.tacz.legacy.common.resource.LuaSafeCoerce;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -242,7 +243,7 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
             com.tacz.legacy.common.entity.shooter.TACZGunScriptAPI api =
                     com.tacz.legacy.common.entity.shooter.TACZGunScriptAPI.Companion.create(self, tacz$dataHolder, mainHand, null, null);
             tickHeatFunc.call(
-                    org.luaj.vm2.lib.jse.CoerceJavaToLua.coerce(api),
+                    LuaSafeCoerce.coerce(api),
                     org.luaj.vm2.LuaValue.valueOf(heatTs)
             );
             return;

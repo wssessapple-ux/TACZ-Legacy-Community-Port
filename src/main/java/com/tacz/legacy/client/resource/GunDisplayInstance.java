@@ -24,12 +24,12 @@ import com.tacz.legacy.client.resource.pojo.display.gun.GunTransform;
 import com.tacz.legacy.client.resource.pojo.display.SoundData;
 import com.tacz.legacy.client.resource.pojo.display.gun.TextShow;
 import com.tacz.legacy.client.resource.pojo.model.BedrockVersion;
+import com.tacz.legacy.common.resource.LuaSafeCoerce;
 import com.tacz.legacy.sound.SoundManager;
 import com.tacz.legacy.util.ColorHex;
 import net.minecraft.util.ResourceLocation;
 import org.apache.commons.lang3.StringUtils;
 import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -158,7 +158,7 @@ public class GunDisplayInstance {
         if (params != null) {
             stateMachineParam = new LuaTable();
             for (Map.Entry<String, Object> entry : params.entrySet()) {
-                stateMachineParam.set(entry.getKey(), CoerceJavaToLua.coerce(entry.getValue()));
+                stateMachineParam.set(entry.getKey(), LuaSafeCoerce.coerce(entry.getValue()));
             }
         }
     }

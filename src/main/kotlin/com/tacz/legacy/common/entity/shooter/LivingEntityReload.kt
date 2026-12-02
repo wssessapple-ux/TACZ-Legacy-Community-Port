@@ -12,11 +12,11 @@ import com.tacz.legacy.common.network.message.event.ServerMessageShootState
 import com.tacz.legacy.common.resource.BoltType
 import com.tacz.legacy.common.resource.GunCombatData
 import com.tacz.legacy.common.resource.GunDataAccessor
+import com.tacz.legacy.common.resource.LuaSafeCoerce
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.fml.relauncher.Side
-import org.luaj.vm2.lib.jse.CoerceJavaToLua
 
 /**
  * 服务端换弹逻辑。与上游 TACZ LivingEntityReload 行为一致。
@@ -112,7 +112,7 @@ public class LivingEntityReload(
         )
         if (startFunc != null) {
             val api = TACZGunScriptAPI.create(shooter, data, currentGunItem)
-            val shouldProceed = startFunc.call(CoerceJavaToLua.coerce(api)).checkboolean()
+            val shouldProceed = startFunc.call(LuaSafeCoerce.coerce(api)).checkboolean()
             if (!shouldProceed) {
                 data.reloadStateType = ReloadState.StateType.NOT_RELOADING
                 data.reloadTimestamp = -1L
@@ -145,7 +145,7 @@ public class LivingEntityReload(
         }
         val result: ReloadState = if (tickFunc != null) {
             try {
-                val varargs = tickFunc.invoke(CoerceJavaToLua.coerce(api))
+                val varargs = tickFunc.invoke(LuaSafeCoerce.coerce(api))
                 val typeOrdinal = varargs.arg(1).checkint()
                 val countDown = varargs.arg(2).checklong()
                 val stateType = ReloadState.StateType.values().getOrElse(typeOrdinal) { ReloadState.StateType.NOT_RELOADING }
@@ -188,7 +188,7 @@ public class LivingEntityReload(
             val interruptFunc = script?.let { TACZGunScriptAPI.checkFunction(it, "interrupt_reload") }
             if (interruptFunc != null) {
                 val api = TACZGunScriptAPI.create(shooter, data, currentGunItem)
-                interruptFunc.call(CoerceJavaToLua.coerce(api))
+                interruptFunc.call(LuaSafeCoerce.coerce(api))
             }
         }
 

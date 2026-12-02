@@ -1,10 +1,10 @@
 package com.tacz.legacy.api.client.animation.statemachine;
 
 import com.tacz.legacy.api.client.animation.AnimationController;
+import com.tacz.legacy.common.resource.LuaSafeCoerce;
 import org.luaj.vm2.LuaFunction;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
 import java.util.LinkedList;
 import java.util.function.Supplier;
@@ -24,12 +24,12 @@ public class LuaStateMachineFactory<T extends AnimationStateContext> {
         final LuaFunction exitF = this.exitFunc;
         stateMachine.initializeFunc = (context) -> {
             if (initF != null) {
-                initF.call(t, CoerceJavaToLua.coerce(context));
+                initF.call(t, LuaSafeCoerce.coerce(context));
             }
         };
         stateMachine.exitFunc = (context) -> {
             if (exitF != null) {
-                exitF.call(t, CoerceJavaToLua.coerce(context));
+                exitF.call(t, LuaSafeCoerce.coerce(context));
             }
         };
         stateMachine.setStatesSupplier(getStatesSupplier());

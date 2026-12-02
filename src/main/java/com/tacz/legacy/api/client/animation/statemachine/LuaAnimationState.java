@@ -1,7 +1,7 @@
 package com.tacz.legacy.api.client.animation.statemachine;
 
+import com.tacz.legacy.common.resource.LuaSafeCoerce;
 import org.luaj.vm2.*;
-import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -26,21 +26,21 @@ public class LuaAnimationState<T extends AnimationStateContext> implements Anima
     @Override
     public void update(T context) {
         if (updateFunction != null) {
-            updateFunction.call(scriptTable, CoerceJavaToLua.coerce(context));
+            updateFunction.call(scriptTable, LuaSafeCoerce.coerce(context));
         }
     }
 
     @Override
     public void entryAction(T context) {
         if (enterFunction != null) {
-            enterFunction.call(scriptTable, CoerceJavaToLua.coerce(context));
+            enterFunction.call(scriptTable, LuaSafeCoerce.coerce(context));
         }
     }
 
     @Override
     public void exitAction(T context) {
         if (exitFunction != null) {
-            exitFunction.call(scriptTable, CoerceJavaToLua.coerce(context));
+            exitFunction.call(scriptTable, LuaSafeCoerce.coerce(context));
         }
     }
 
@@ -48,7 +48,7 @@ public class LuaAnimationState<T extends AnimationStateContext> implements Anima
     public AnimationState<T> transition(T context, String condition) {
         if (transitionFunction != null) {
             LuaString conditionToLua = LuaString.valueOf(condition);
-            LuaValue nextStateTable = transitionFunction.call(scriptTable, CoerceJavaToLua.coerce(context), conditionToLua);
+            LuaValue nextStateTable = transitionFunction.call(scriptTable, LuaSafeCoerce.coerce(context), conditionToLua);
             if (nextStateTable.istable()) {
                 return new LuaAnimationState<>((LuaTable) nextStateTable, scriptTable);
             } else if (nextStateTable.isnil()) {

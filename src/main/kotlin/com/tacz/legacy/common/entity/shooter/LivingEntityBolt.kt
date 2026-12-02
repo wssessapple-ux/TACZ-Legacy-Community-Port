@@ -5,8 +5,8 @@ import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.common.resource.BoltType
 import com.tacz.legacy.common.resource.GunCombatData
 import com.tacz.legacy.common.resource.GunDataAccessor
+import com.tacz.legacy.common.resource.LuaSafeCoerce
 import net.minecraft.entity.EntityLivingBase
-import org.luaj.vm2.lib.jse.CoerceJavaToLua
 
 /**
  * 服务端拉栓逻辑。与上游 TACZ LivingEntityBolt 行为一致。
@@ -56,7 +56,7 @@ public class LivingEntityBolt(
         val startFunc = script?.let { TACZGunScriptAPI.checkFunction(it, "start_bolt") }
         if (startFunc != null) {
             val api = TACZGunScriptAPI.create(shooter, data, currentGunItem)
-            data.isBolting = startFunc.call(CoerceJavaToLua.coerce(api)).checkboolean()
+            data.isBolting = startFunc.call(LuaSafeCoerce.coerce(api)).checkboolean()
             TACZLegacy.logger.info("[ReloadDebug] bolt() start_bolt gun={} isBolting={}", gunId, data.isBolting)
         } else {
             data.isBolting = true
@@ -86,7 +86,7 @@ public class LivingEntityBolt(
         }
         data.isBolting = if (tickFunc != null) {
             try {
-                val bolting = tickFunc.call(CoerceJavaToLua.coerce(api)).checkboolean()
+                val bolting = tickFunc.call(LuaSafeCoerce.coerce(api)).checkboolean()
                 TACZLegacy.logger.info("[ReloadDebug] script tick_bolt gun={} bolting={} ammo={} barrel={}", gunId, bolting, api.getAmmoAmount(), api.hasAmmoInBarrel())
                 bolting
             } catch (e: Exception) {

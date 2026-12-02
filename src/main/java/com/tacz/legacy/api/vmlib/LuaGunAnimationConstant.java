@@ -4,8 +4,8 @@ import com.google.common.collect.Maps;
 import com.tacz.legacy.api.entity.ReloadState;
 import com.tacz.legacy.api.item.gun.FireMode;
 import com.tacz.legacy.client.animation.statemachine.GunAnimationConstant;
+import com.tacz.legacy.common.resource.LuaSafeCoerce;
 import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -40,7 +40,7 @@ public class LuaGunAnimationConstant implements LuaLibrary {
     @Override
     public void install(LuaValue chunk) {
         for (Map.Entry<String, Object> entry : constantMap.entrySet()) {
-            chunk.set(entry.getKey(), CoerceJavaToLua.coerce(entry.getValue()));
+            chunk.set(entry.getKey(), LuaSafeCoerce.coerce(entry.getValue()));
         }
     }
 }

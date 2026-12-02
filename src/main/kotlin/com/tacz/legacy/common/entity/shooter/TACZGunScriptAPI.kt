@@ -5,22 +5,25 @@ import com.tacz.legacy.api.event.GunFireEvent
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.api.item.gun.FireMode
+import com.tacz.legacy.api.util.LuaEntityAccessor
+import com.tacz.legacy.api.util.LuaNbtAccessor
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
 import com.tacz.legacy.common.entity.EntityKineticBullet
 import com.tacz.legacy.common.item.ModernKineticGunItem
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageGunFire
 import com.tacz.legacy.common.resource.*
+import com.tacz.legacy.common.resource.LuaSafeCoerce
 import com.tacz.legacy.sound.SoundManager
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.item.ItemStack
+import net.minecraft.nbt.NBTTagCompound
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.fml.relauncher.Side
 import net.minecraftforge.items.CapabilityItemHandler
 import org.luaj.vm2.LuaFunction
 import org.luaj.vm2.LuaTable
 import org.luaj.vm2.LuaValue
-import org.luaj.vm2.lib.jse.CoerceJavaToLua
 import java.util.function.BooleanSupplier
 import java.util.function.Supplier
 
@@ -46,6 +49,12 @@ internal class TACZGunScriptAPI {
     private var gunData: GunCombatData? = null
     private var scriptParamTable: LuaTable? = null
 
+    // API-04：脚本侧 NBT / 实体包装的惰性缓存（与上游 getNbt/getEntityUtil 一致）
+    private var nbtUtil: LuaNbtAccessor? = null
+    private var nbtUtilSourceTag: NBTTagCompound? = null
+    private var entityAccessor: LuaEntityAccessor? = null
+    private var entityAccessorShooter: EntityLivingBase? = null
+
     fun initGunItem() {
         val item = itemStack.item
         if (item is IGun) {
@@ -56,7 +65,7 @@ internal class TACZGunScriptAPI {
             if (params != null) {
                 val t = LuaTable()
                 for ((k, v) in params) {
-                    t.set(k, CoerceJavaToLua.coerce(v))
+                    t.set(k, LuaSafeCoerce.coerce(v))
                 }
                 scriptParamTable = t
             }
@@ -110,7 +119,7 @@ internal class TACZGunScriptAPI {
             val script = resolveScript(data)
             val heatFunc = script?.let { checkFunction(it, "handle_shoot_heat") }
             if (heatFunc != null) {
-                heatFunc.call(CoerceJavaToLua.coerce(this))
+                heatFunc.call(LuaSafeCoerce.coerce(this))
             } else {
                 handleShootHeat()
             }
@@ -367,6 +376,47 @@ internal class TACZGunScriptAPI {
 
     fun getCachedScriptData(): LuaValue {
         return dataHolder.scriptData as? LuaValue ?: LuaValue.NIL
+    }
+
+    // =====================================================================
+    // 安全 NBT / 实体访问（API-04，对齐上游 ModernKineticGunScriptAPI#getNbt/#getEntityUtil）
+    // =====================================================================
+
+    /**
+     * 当前枪械物品的 NBT 访问器。缺 tag 时创建并挂到物品上，保证脚本写入可持久化。
+     * 返回包装只暴露基本类型读写，不交出原始 [NBTTagCompound]。
+     */
+    fun getNbt(): LuaNbtAccessor {
+        val existing = itemStack.tagCompound
+        if (existing == null) {
+            val created = NBTTagCompound()
+            itemStack.tagCompound = created
+            return LuaNbtAccessor(created).also {
+                nbtUtil = it
+                nbtUtilSourceTag = created
+            }
+        }
+        val cached = nbtUtil
+        if (cached != null && nbtUtilSourceTag === existing) {
+            return cached
+        }
+        return LuaNbtAccessor(existing).also {
+            nbtUtil = it
+            nbtUtilSourceTag = existing
+        }
+    }
+
+    /**
+     * 当前开枪实体的受限工具包装（发消息 / 血量 / 通用伤害 / 文本组件）。
+     * 同一 API 实例内按实体身份缓存，换射手后自动重建。
+     */
+    fun getEntityUtil(): LuaEntityAccessor {
+        val cached = entityAccessor
+        if (cached != null && entityAccessorShooter === shooter) {
+            return cached
+        }
+        entityAccessorShooter = shooter
+        return LuaEntityAccessor(shooter).also { entityAccessor = it }
     }
 
     fun getScriptParams(): LuaTable {
