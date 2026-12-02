@@ -32,11 +32,15 @@ import java.util.function.Supplier
  */
 @Suppress("unused") // Lua scripts call these methods via reflection
 internal class TACZGunScriptAPI {
-    lateinit var shooter: EntityLivingBase
-    lateinit var dataHolder: ShooterDataHolder
-    lateinit var itemStack: ItemStack
-    var pitchSupplier: Supplier<Float>? = null
-    var yawSupplier: Supplier<Float>? = null
+    // 安全收口（R1）：这些是 MC 实体/物品/内部数据持有者引用，必须保持私有。
+    // 一旦为 public，Lua 脚本经 CoerceJavaToLua.coerce(api) 即可顺着字段拿到
+    // EntityLivingBase / ItemStack / ShooterDataHolder 绑定，再沿 Java 反射链触达
+    // 实体、世界、背包等内部对象。脚本只允许通过下方受控 public 方法访问能力。
+    private lateinit var shooter: EntityLivingBase
+    private lateinit var dataHolder: ShooterDataHolder
+    private lateinit var itemStack: ItemStack
+    private var pitchSupplier: Supplier<Float>? = null
+    private var yawSupplier: Supplier<Float>? = null
 
     private var iGun: IGun? = null
     private var gunData: GunCombatData? = null
