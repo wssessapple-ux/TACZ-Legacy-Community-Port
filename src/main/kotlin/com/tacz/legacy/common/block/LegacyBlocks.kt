@@ -56,6 +56,15 @@ internal object LegacyBlocks {
     internal val TARGET: LegacyTargetBlock = LegacyTargetBlock("target")
     internal val STATUE: LegacyStatueBlock = LegacyStatueBlock("statue")
     internal val CHUNK_LOADER: LegacyChunkLoaderBlock = LegacyChunkLoaderBlock("chunk_loader")
+    internal val AMMO_STORAGE: LegacyAmmoStorageBlock = LegacyAmmoStorageBlock(
+        "ammo_storage", LegacyAmmoStorageBlock.IRON_CAPACITY_STACKS,
+    )
+    internal val AMMO_STORAGE_GOLD: LegacyAmmoStorageBlock = LegacyAmmoStorageBlock(
+        "ammo_storage_gold", LegacyAmmoStorageBlock.GOLD_CAPACITY_STACKS,
+    )
+    internal val AMMO_STORAGE_DIAMOND: LegacyAmmoStorageBlock = LegacyAmmoStorageBlock(
+        "ammo_storage_diamond", LegacyAmmoStorageBlock.DIAMOND_CAPACITY_STACKS,
+    )
 
     internal val allBlocks: List<BlockContainer> = listOf(
         GUN_SMITH_TABLE,
@@ -65,6 +74,9 @@ internal object LegacyBlocks {
         TARGET,
         STATUE,
         CHUNK_LOADER,
+        AMMO_STORAGE,
+        AMMO_STORAGE_GOLD,
+        AMMO_STORAGE_DIAMOND,
     )
 
     internal fun registerAll(registry: IForgeRegistry<net.minecraft.block.Block>): Unit {

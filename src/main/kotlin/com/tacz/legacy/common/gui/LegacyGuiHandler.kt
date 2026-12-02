@@ -1,7 +1,9 @@
 package com.tacz.legacy.common.gui
 
 import com.tacz.legacy.TACZLegacy
+import com.tacz.legacy.common.block.entity.AmmoStorageTileEntity
 import com.tacz.legacy.common.inventory.AmmoBoxContainer
+import com.tacz.legacy.common.inventory.AmmoStorageContainer
 import com.tacz.legacy.common.inventory.ChunkLoaderContainer
 import com.tacz.legacy.common.inventory.GunSmithTableContainer
 import net.minecraft.entity.player.EntityPlayer
@@ -15,6 +17,10 @@ internal object LegacyGuiHandler : IGuiHandler {
             LegacyGuiIds.GUN_SMITH_TABLE -> GunSmithTableContainer(player.inventory, world, BlockPos(x, y, z))
             LegacyGuiIds.AMMO_BOX -> AmmoBoxContainer(player.inventory, player)
             LegacyGuiIds.CHUNK_LOADER -> ChunkLoaderContainer(player.inventory, world, BlockPos(x, y, z))
+            LegacyGuiIds.AMMO_STORAGE -> AmmoStorageContainer(
+                player.inventory,
+                world.getTileEntity(BlockPos(x, y, z)) as? AmmoStorageTileEntity,
+            )
             else -> null
         }
     }

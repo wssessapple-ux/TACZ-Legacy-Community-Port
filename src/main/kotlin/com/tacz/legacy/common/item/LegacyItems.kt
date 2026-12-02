@@ -81,6 +81,9 @@ internal object LegacyItems {
     internal val TARGET: LegacyBlockItem = createBlockItem(LegacyBlocks.TARGET)
     internal val STATUE: LegacyBlockItem = createBlockItem(LegacyBlocks.STATUE)
     internal val CHUNK_LOADER: ChunkLoaderBlockItem = ChunkLoaderBlockItem(LegacyBlocks.CHUNK_LOADER)
+    internal val AMMO_STORAGE: LegacyAmmoStorageBlockItem = createAmmoStorageItem(LegacyBlocks.AMMO_STORAGE)
+    internal val AMMO_STORAGE_GOLD: LegacyAmmoStorageBlockItem = createAmmoStorageItem(LegacyBlocks.AMMO_STORAGE_GOLD)
+    internal val AMMO_STORAGE_DIAMOND: LegacyAmmoStorageBlockItem = createAmmoStorageItem(LegacyBlocks.AMMO_STORAGE_DIAMOND)
 
     internal val allItems: List<Item> = listOf(
         MODERN_KINETIC_GUN,
@@ -103,6 +106,9 @@ internal object LegacyItems {
         TARGET,
         STATUE,
         CHUNK_LOADER,
+        AMMO_STORAGE,
+        AMMO_STORAGE_GOLD,
+        AMMO_STORAGE_DIAMOND,
     )
 
     internal fun registerAll(registry: IForgeRegistry<Item>): Unit {
@@ -120,6 +126,13 @@ internal object LegacyItems {
         setTranslationKey("${TACZLegacy.MOD_ID}.${requireNotNull(block.registryName).path}")
         setCreativeTab(LegacyCreativeTabs.DECORATION)
     }
+
+    private fun createAmmoStorageItem(block: net.minecraft.block.Block): LegacyAmmoStorageBlockItem =
+        LegacyAmmoStorageBlockItem(block).apply {
+            registryName = requireNotNull(block.registryName)
+            setTranslationKey("${TACZLegacy.MOD_ID}.${requireNotNull(block.registryName).path}")
+            setCreativeTab(LegacyCreativeTabs.DECORATION)
+        }
 
     private fun <T : Item> T.named(path: String, tab: CreativeTabs): T {
         registryName = ResourceLocation(TACZLegacy.MOD_ID, path)
@@ -342,25 +355,30 @@ internal class AmmoBoxItem : Item(), IAmmoBox {
 
     override fun getSubItems(tab: CreativeTabs, items: NonNullList<ItemStack>) {
         if (!isInCreativeTab(tab)) return
-        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
-        val ammos = TACZGunPackPresentation.sortedAmmos(snapshot)
-        if (ammos.isEmpty()) {
-            items += ItemStack(this)
-            return
-        }
-        ammos.forEach { (ammoId, _) ->
-            val stack = ItemStack(this)
-            setAmmoId(stack, ammoId)
-            val baseStack = snapshot.ammos[ammoId]?.stackSize ?: 64
-            // 兼容层 ③ C7：创意弹箱容量与玩法侧一致（弹药 stackSize × ammoBoxStackSize 配置）
-            val capacity = (baseStack * LegacyConfigManager.server.ammoBoxStackSize).coerceAtLeast(1)
-            setAmmoCount(stack, capacity)
-            items += stack
-        }
+        val base = ItemStack(this)
+        items += setAmmoLevel(base.copy(), IRON_LEVEL)
+        items += setAmmoLevel(base.copy(), GOLD_LEVEL)
+        items += setAmmoLevel(base.copy(), DIAMOND_LEVEL)
+        // API-01：false=普通创造盒，true=全类型创造盒。
+        items += setCreative(base.copy(), false)
+        items += setCreative(base.copy(), true)
     }
 
     override fun getItemStackDisplayName(stack: ItemStack): String {
-        return LegacyRuntimeTooltipSupport.resolveDisplayName(stack, super.getItemStackDisplayName(stack))
+        val key = when {
+            isAllTypeCreative(stack) -> "item.tacz.ammo_box.all_type_creative"
+            isCreative(stack) -> "item.tacz.ammo_box.creative"
+            getAmmoLevel(stack) == GOLD_LEVEL -> "item.tacz.ammo_box.gold"
+            getAmmoLevel(stack) == DIAMOND_LEVEL -> "item.tacz.ammo_box.diamond"
+            else -> "item.tacz.ammo_box.iron"
+        }
+        val color = when {
+            isAllTypeCreative(stack) || isCreative(stack) -> TextFormatting.DARK_PURPLE
+            getAmmoLevel(stack) == GOLD_LEVEL -> TextFormatting.YELLOW
+            getAmmoLevel(stack) == DIAMOND_LEVEL -> TextFormatting.AQUA
+            else -> TextFormatting.GRAY
+        }
+        return color.toString() + net.minecraft.util.text.translation.I18n.translateToLocal(key)
     }
 
     override fun getAmmoId(ammoBox: ItemStack): ResourceLocation {
@@ -405,11 +423,38 @@ internal class AmmoBoxItem : Item(), IAmmoBox {
         return ammoBox.tagCompound?.getBoolean(ALL_TYPE_CREATIVE_TAG) ?: false
     }
 
+    override fun getAmmoLevel(ammoBox: ItemStack): Int {
+        return ammoBox.tagCompound?.getInteger(AMMO_LEVEL_TAG) ?: IRON_LEVEL
+    }
+
+    override fun setAmmoLevel(ammoBox: ItemStack, level: Int): ItemStack {
+        // 上游只做下限钳制（Math.max(level, 0)），不把等级截到钻石盒。
+        ensureTag(ammoBox).setInteger(AMMO_LEVEL_TAG, level.coerceAtLeast(0))
+        return ammoBox
+    }
+
+    override fun setCreative(ammoBox: ItemStack, creative: Boolean): ItemStack {
+        // true=全类型创造盒、false=普通创造盒，两个标签互斥（上游 L107-123）。
+        val tag = ensureTag(ammoBox)
+        if (creative) {
+            tag.removeTag(CREATIVE_TAG)
+            tag.setBoolean(ALL_TYPE_CREATIVE_TAG, true)
+        } else {
+            tag.removeTag(ALL_TYPE_CREATIVE_TAG)
+            tag.setBoolean(CREATIVE_TAG, true)
+        }
+        return ammoBox
+    }
+
     internal companion object {
         internal const val AMMO_ID_TAG: String = "AmmoId"
         internal const val AMMO_COUNT_TAG: String = "AmmoCount"
+        internal const val AMMO_LEVEL_TAG: String = "AmmoLevel"
         internal const val CREATIVE_TAG: String = "Creative"
         internal const val ALL_TYPE_CREATIVE_TAG: String = "AllTypeCreative"
+        internal const val IRON_LEVEL: Int = 0
+        internal const val GOLD_LEVEL: Int = 1
+        internal const val DIAMOND_LEVEL: Int = 2
     }
 
     @SideOnly(Side.CLIENT)

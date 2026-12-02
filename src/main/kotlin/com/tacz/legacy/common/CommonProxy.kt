@@ -6,6 +6,7 @@ import com.tacz.legacy.common.event.ChunkLoaderTicketCallback
 import com.tacz.legacy.common.event.ChunkUnloadHandler
 import com.tacz.legacy.common.event.FpvPilotGuardHandler
 import com.tacz.legacy.common.event.GunPackSyncHandler
+import com.tacz.legacy.common.event.LegacyAmmoStorageInteractionHandler
 import com.tacz.legacy.common.event.LegacyCraftingAdvancementHandler
 import com.tacz.legacy.common.event.LegacyMissingMappingHandler
 import com.tacz.legacy.common.event.LootInjectionHandler
@@ -39,6 +40,7 @@ internal open class CommonProxy {
         MinecraftForge.EVENT_BUS.register(LootInjectionHandler)
         MinecraftForge.EVENT_BUS.register(GunPackSyncHandler)
         MinecraftForge.EVENT_BUS.register(LegacyCraftingAdvancementHandler)
+        MinecraftForge.EVENT_BUS.register(LegacyAmmoStorageInteractionHandler)
     }
 
     internal open fun preInit(): Unit {
@@ -54,7 +56,10 @@ internal open class CommonProxy {
         com.tacz.legacy.common.advancement.LegacyPlayerKilledEntityTrigger.register()
     }
 
-    internal open fun init(): Unit = Unit
+    internal open fun init(): Unit {
+        // 弹药库升级配方（保留 BlockEntityTag）：铁→金、金→钻。
+        com.tacz.legacy.common.item.LegacyAmmoStorageUpgradeRecipe.registerAll()
+    }
 
     internal open fun postInit(): Unit = Unit
 

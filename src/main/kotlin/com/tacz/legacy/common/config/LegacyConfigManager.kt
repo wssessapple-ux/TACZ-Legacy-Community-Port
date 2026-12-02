@@ -6,6 +6,26 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent
 import net.minecraftforge.fml.relauncher.Side
 import java.io.File
 
+/**
+ * 上游 data tag `tacz:interact_key/whitelist` 的 tacz 条目内建默认集。
+ * 1.12 没有 block tag 引用语法；服务端可用 `tacz-server.cfg` 的
+ * InteractKeyWhitelistBlocks 覆盖，或用黑名单关闭个别方块。
+ */
+internal val DEFAULT_INTERACT_KEY_WHITELIST_BLOCKS: List<String> = listOf(
+    "tacz:gun_smith_table",
+    "tacz:workbench_a",
+    "tacz:workbench_b",
+    "tacz:workbench_c",
+    "tacz:statue",
+    "tacz:ammo_storage",
+    "tacz:ammo_storage_gold",
+    "tacz:ammo_storage_diamond",
+)
+
+/** 出厂/空配置回退到内建默认集（老版本配置文件里是空列表，也一并升级）。 */
+internal fun resolveInteractKeyWhitelistBlocks(configured: List<String>): List<String> =
+    configured.ifEmpty { DEFAULT_INTERACT_KEY_WHITELIST_BLOCKS }
+
 internal data class PreloadConfigValues(
     var defaultPackDebug: Boolean = false,
 )
@@ -371,10 +391,12 @@ internal object LegacyConfigManager {
         serverConfig = cfg
         try {
             cfg.load()
-            server.interactKeyWhitelistBlocks = cfg.getStringList(
-                "InteractKeyWhitelistBlocks", "interact_key", emptyArray(),
-                "These whitelist blocks can be interacted with when the interact key is pressed."
-            ).toList()
+            server.interactKeyWhitelistBlocks = resolveInteractKeyWhitelistBlocks(
+                cfg.getStringList(
+                    "InteractKeyWhitelistBlocks", "interact_key", emptyArray(),
+                    "These whitelist blocks can be interacted with when the interact key is pressed."
+                ).toList(),
+            )
             server.interactKeyWhitelistEntities = cfg.getStringList(
                 "InteractKeyWhitelistEntities", "interact_key", emptyArray(),
                 "These whitelist entities can be interacted with when the interact key is pressed."

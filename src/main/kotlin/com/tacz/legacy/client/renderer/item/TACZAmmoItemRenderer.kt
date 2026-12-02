@@ -124,7 +124,8 @@ internal object TACZAmmoItemRenderer : TileEntityItemStackRenderer() {
         val ammoId = box.getAmmoId(stack)
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
         val stackSize = snapshot.ammos[ammoId]?.stackSize?.coerceAtLeast(1) ?: 1
-        val max = (stackSize * LegacyConfigManager.server.ammoBoxStackSize).coerceAtLeast(1)
+        val level = box.getAmmoLevel(stack).coerceAtLeast(0)
+        val max = (stackSize * LegacyConfigManager.server.ammoBoxStackSize * (level + 1)).coerceAtLeast(1)
         return if (count >= max) FILLED_TEX else NORMAL_TEX
     }
 

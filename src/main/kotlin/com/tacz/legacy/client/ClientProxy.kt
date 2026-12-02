@@ -13,6 +13,7 @@ import com.tacz.legacy.client.foundation.FocusedSmokeClientHooks
 import com.tacz.legacy.client.fpv.FpvClientHandler
 import com.tacz.legacy.client.fpv.FpvSelfRenderHandler
 import com.tacz.legacy.client.gui.AmmoBoxScreen
+import com.tacz.legacy.client.gui.AmmoStorageGuiScreen
 import com.tacz.legacy.client.gui.ChunkLoaderScreen
 import com.tacz.legacy.client.gui.GunSmithTableScreen
 import com.tacz.legacy.client.input.LegacyKeyBindings
@@ -44,6 +45,7 @@ import com.tacz.legacy.common.foundation.BootstrapDiagnostics
 import com.tacz.legacy.common.foundation.BootstrapStep
 import com.tacz.legacy.common.gui.LegacyGuiIds
 import com.tacz.legacy.common.inventory.AmmoBoxContainer
+import com.tacz.legacy.common.inventory.AmmoStorageContainer
 import com.tacz.legacy.common.inventory.ChunkLoaderContainer
 import com.tacz.legacy.common.inventory.GunSmithTableContainer
 import com.tacz.legacy.common.entity.EntityDrone
@@ -163,6 +165,7 @@ internal class ClientProxy : CommonProxy() {
             LegacyGuiIds.GUN_SMITH_TABLE -> GunSmithTableScreen(GunSmithTableContainer(player.inventory, world, pos), player.inventory)
             LegacyGuiIds.AMMO_BOX -> AmmoBoxScreen(AmmoBoxContainer(player.inventory, player), player.inventory)
             LegacyGuiIds.CHUNK_LOADER -> ChunkLoaderScreen(ChunkLoaderContainer(player.inventory, world, pos), player.inventory)
+            LegacyGuiIds.AMMO_STORAGE -> AmmoStorageGuiScreen(AmmoStorageContainer(player.inventory, null), player.inventory)
             else -> null
         }
     }

@@ -43,10 +43,9 @@ internal class AmmoBoxInventory(
             val id = ammoId
             if (id == DefaultAssets.EMPTY_AMMO_ID) return 1
             val stackSize = TACZGunPackRuntimeRegistry.getSnapshot().ammos[id]?.stackSize?.coerceAtLeast(1) ?: 1
-            // 兼容层 ③ C7：弹箱容量 = 弹药 stackSize × ammoBoxStackSize 配置（对齐 Next/上游，
-            // 玩家可改配置扩容；默认 3 → 308 弹箱 48×3=144）。此前只用 ammo.stackSize（48），
-            // 玩家改 AmmoBoxStackSize 配置不生效。
-            return (stackSize * LegacyConfigManager.server.ammoBoxStackSize).coerceAtLeast(1)
+            // 兼容层 ③ C7：弹箱容量 = 弹药 stackSize × ammoBoxStackSize 配置 ×（等级+1）倍率。
+            val level = boxAmmo.getAmmoLevel(box).coerceAtLeast(0)
+            return (stackSize * LegacyConfigManager.server.ammoBoxStackSize * (level + 1)).coerceAtLeast(1)
         }
 
     private fun readAmmoStack(): ItemStack {
