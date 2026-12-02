@@ -1,6 +1,7 @@
 package com.tacz.legacy.common.network.message.client
 
 import com.tacz.legacy.api.item.attachment.AttachmentType
+import com.tacz.legacy.common.advancement.GunRefitTrigger
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageRefreshRefitScreen
@@ -54,6 +55,8 @@ public class ClientMessageRefitGun() : IMessage, IMessageHandler<ClientMessageRe
             }
             player.inventory.markDirty()
             player.inventoryContainer.detectAndSendChanges()
+            // S7（§9.3）：进度 tacz:gun_refit——完成一次配件改装（保存成功）时触发。
+            GunRefitTrigger.get().trigger(player)
             TACZNetworkHandler.sendToPlayer(ServerMessageRefreshRefitScreen(), player)
         }
         return null

@@ -2,6 +2,7 @@ package com.tacz.legacy.client.renderer.block
 
 import com.tacz.legacy.client.model.LegacyBuiltinBedrockModel
 import com.tacz.legacy.common.block.LegacyStatueBlock
+import com.tacz.legacy.common.block.TargetLogic
 import com.tacz.legacy.common.block.entity.StatueTileEntity
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.GlStateManager
@@ -11,13 +12,12 @@ import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer
 import net.minecraft.item.ItemStack
 import net.minecraftforge.fml.relauncher.Side
 import net.minecraftforge.fml.relauncher.SideOnly
-import kotlin.math.sin
 
 /**
  * 石像 TESR（上游 StatueRenderer 的 1.12.2 版）。
  *
- * 渲染内置 statue bedrock 模型，按方块 FACING 旋转；模型前方以 FIXED 变换渲染存储的枪械，
- * 并做 500ms 周期的上下浮动。
+ * 渲染 statue 模型后，在模型前方按 FIXED 变换渲染存储的枪械，并做 500ms 周期的上下浮动。
+ * 1.12.2 固定管线的半透明排序与 1.20 RenderType 不完全等价，按降级记录。
  */
 @SideOnly(Side.CLIENT)
 internal class StatueTileEntityRenderer : TileEntitySpecialRenderer<StatueTileEntity>() {
@@ -31,15 +31,15 @@ internal class StatueTileEntityRenderer : TileEntitySpecialRenderer<StatueTileEn
         destroyStage: Int,
         alpha: Float,
     ) {
-        val world = Minecraft.getMinecraft().world ?: return
-        val state = world.getBlockState(te.getPos())
+        val world = te.world ?: return
+        val state = world.getBlockState(te.pos)
         val block = state.block as? LegacyStatueBlock ?: return
         val model = LegacyBuiltinBedrockModel.get(LegacyBuiltinBedrockModel.STATUE) ?: return
         val facing = state.getValue(LegacyStatueBlock.FACING)
 
         GlStateManager.pushMatrix()
-        GlStateManager.translate(x.toFloat() + 0.5f, y.toFloat() + 1.5f, z.toFloat() + 0.5f)
-        GlStateManager.rotate(((facing.horizontalIndex + 2) % 4) * 90f, 0f, 1f, 0f)
+        GlStateManager.translate(x + 0.5, y + 1.5, z + 0.5)
+        GlStateManager.rotate(TargetLogic.statueYawDegrees(facing.horizontalIndex), 0f, 1f, 0f)
         GlStateManager.rotate(180f, 0f, 0f, 1f)
 
         Minecraft.getMinecraft().textureManager.bindTexture(LegacyBuiltinBedrockModel.STATUE_TEXTURE)
@@ -62,7 +62,7 @@ internal class StatueTileEntityRenderer : TileEntitySpecialRenderer<StatueTileEn
             GlStateManager.scale(0.5f, 0.5f, 0.5f)
             GlStateManager.translate(0.0, -0.875, -1.2)
             GlStateManager.rotate(180f, 0f, 1f, 0f)
-            GlStateManager.translate(0.0, sin(System.currentTimeMillis() / 500.0) * 0.1, 0.0)
+            GlStateManager.translate(0.0, TargetLogic.statueBob(System.currentTimeMillis().toDouble()), 0.0)
 
             val previousBrightnessX = OpenGlHelper.lastBrightnessX
             val previousBrightnessY = OpenGlHelper.lastBrightnessY

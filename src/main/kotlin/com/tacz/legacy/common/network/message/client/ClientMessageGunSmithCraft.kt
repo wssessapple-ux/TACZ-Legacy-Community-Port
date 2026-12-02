@@ -1,6 +1,7 @@
 package com.tacz.legacy.common.network.message.client
 
 import com.tacz.legacy.api.DefaultAssets
+import com.tacz.legacy.common.advancement.GunRecipeCraftedTrigger
 import com.tacz.legacy.common.application.gunsmith.LegacyGunSmithingRuntime
 import com.tacz.legacy.common.inventory.GunSmithTableContainer
 import io.netty.buffer.ByteBuf
@@ -40,7 +41,11 @@ public class ClientMessageGunSmithCraft() : IMessage, IMessageHandler<ClientMess
             if (container.windowId != message.windowId || !container.canInteractWith(player)) {
                 return@addScheduledTask
             }
-            LegacyGunSmithingRuntime.craft(player, container.blockId, message.recipeId)
+            val crafted = LegacyGunSmithingRuntime.craft(player, container.blockId, message.recipeId)
+            // S7（§9.3）：进度 tacz:gun_recipe_crafted——枪匠台配方合成成功时触发。
+            if (crafted != null) {
+                GunRecipeCraftedTrigger.get().trigger(player, message.recipeId)
+            }
         }
         return null
     }

@@ -5,6 +5,8 @@ import com.tacz.legacy.api.event.AmmoHitBlockEvent
 import com.tacz.legacy.api.event.EntityHurtByGunEvent
 import com.tacz.legacy.api.event.EntityKillByGunEvent
 import com.tacz.legacy.api.modifier.Modifier
+import com.tacz.legacy.common.advancement.TargetHitTrigger
+import com.tacz.legacy.common.block.LegacyTargetBlock
 import com.tacz.legacy.common.resource.BulletCombatData
 import com.tacz.legacy.common.resource.DistanceDamagePoint
 import com.tacz.legacy.common.resource.TACZAttachmentModifierRegistry
@@ -27,6 +29,8 @@ import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.item.EntityMinecartEmpty
 import net.minecraft.entity.projectile.EntityThrowable
 import net.minecraft.entity.monster.EntityEnderman
+import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.block.material.Material
 import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.nbt.NBTTagList
@@ -511,6 +515,28 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
                 val state = world.getBlockState(result.blockPos)
                 // 命中方块响应与特效之前发布可取消事件；取消则本次命中不再产生后续方块处理。
                 if (MinecraftForge.EVENT_BUS.post(AmmoHitBlockEvent(world, result, state, this, gunId, ammoId, gunDisplayId))) return
+                val targetBlock = state.block as? LegacyTargetBlock
+                val hitSideNullable = result.sideHit
+                if (targetBlock != null && hitSideNullable != null) {
+                    targetBlock.onBulletHit(
+                        world,
+                        result.blockPos,
+                        state,
+                        hitPos,
+                        hitSideNullable,
+                        getEffectiveDamage(),
+                        thrower as? EntityPlayer,
+                    )
+                    // S7（§9.3）：进度 tacz:target_hit——命中站立的标靶时按射手距离触发（上游 128 米外命中标靶）。
+                    if (state.getValue(LegacyTargetBlock.STAND)) {
+                        (thrower as? EntityPlayerMP)?.let { shooter ->
+                            TargetHitTrigger.get().trigger(
+                                shooter,
+                                hitPos.squareDistanceTo(shooter.posX, shooter.posY, shooter.posZ),
+                            )
+                        }
+                    }
+                }
                 if (hasExplosion) {
                     triggerExplosion(hitPos)
                     setDead()

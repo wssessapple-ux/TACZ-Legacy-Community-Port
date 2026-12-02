@@ -6,6 +6,7 @@ import com.tacz.legacy.common.event.ChunkLoaderTicketCallback
 import com.tacz.legacy.common.event.ChunkUnloadHandler
 import com.tacz.legacy.common.event.FpvPilotGuardHandler
 import com.tacz.legacy.common.event.GunPackSyncHandler
+import com.tacz.legacy.common.event.LegacyCraftingAdvancementHandler
 import com.tacz.legacy.common.event.LegacyMissingMappingHandler
 import com.tacz.legacy.common.event.LootInjectionHandler
 import com.tacz.legacy.common.event.PreventGunLeftClickHandler
@@ -37,6 +38,7 @@ internal open class CommonProxy {
         MinecraftForge.EVENT_BUS.register(ChunkUnloadHandler)
         MinecraftForge.EVENT_BUS.register(LootInjectionHandler)
         MinecraftForge.EVENT_BUS.register(GunPackSyncHandler)
+        MinecraftForge.EVENT_BUS.register(LegacyCraftingAdvancementHandler)
     }
 
     internal open fun preInit(): Unit {
@@ -44,6 +46,12 @@ internal open class CommonProxy {
         LegacyBlockEntities.registerAll()
         TACZNetworkHandler.init()
         NetworkRegistry.INSTANCE.registerGuiHandler(TACZLegacy, LegacyGuiHandler)
+        // S7（§9.3 advancements 基线补齐）：注册五个自定义进度触发器。
+        com.tacz.legacy.common.advancement.TargetHitTrigger.register()
+        com.tacz.legacy.common.advancement.GunRefitTrigger.register()
+        com.tacz.legacy.common.advancement.GunRecipeCraftedTrigger.register()
+        com.tacz.legacy.common.advancement.DisplayGunPlacedTrigger.register()
+        com.tacz.legacy.common.advancement.LegacyPlayerKilledEntityTrigger.register()
     }
 
     internal open fun init(): Unit = Unit

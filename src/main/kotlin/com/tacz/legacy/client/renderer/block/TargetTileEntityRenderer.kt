@@ -1,7 +1,9 @@
 package com.tacz.legacy.client.renderer.block
 
 import com.tacz.legacy.client.model.LegacyBuiltinBedrockModel
+import com.tacz.legacy.client.renderer.LegacySkinResolver
 import com.tacz.legacy.common.block.LegacyTargetBlock
+import com.tacz.legacy.common.block.TargetLogic
 import com.tacz.legacy.common.block.entity.TargetTileEntity
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.GlStateManager
@@ -12,8 +14,8 @@ import net.minecraftforge.fml.relauncher.SideOnly
 /**
  * 靶子 TESR（上游 TargetRenderer 的 1.12.2 版）。
  *
- * 模型原点平移 (0.5, 0.225, 0.5)，按 FACING 旋转后绕 Z 翻 180°，再平移到模型原点。
- * 本轮静态站姿：骨骼倒下动画与命名头颅依赖服务端 TE 的角度/归属字段，属后续批次。
+ * 只在下半格 TE 上渲染：模型原点平移 (0.5, 0.225, 0.5)，按 facing 旋转后再绕 Z 翻 180°，
+ * 最后平移到上游的模型原点。命中时 `target_upper` 骨骼绕 X 轴倒下；命名靶子额外渲染头颅。
  */
 @SideOnly(Side.CLIENT)
 internal class TargetTileEntityRenderer : TileEntitySpecialRenderer<TargetTileEntity>() {
@@ -27,17 +29,20 @@ internal class TargetTileEntityRenderer : TileEntitySpecialRenderer<TargetTileEn
         destroyStage: Int,
         alpha: Float,
     ) {
-        val world = Minecraft.getMinecraft().world ?: return
-        val state = world.getBlockState(te.getPos())
+        val world = te.world ?: return
+        val state = world.getBlockState(te.pos)
         val block = state.block as? LegacyTargetBlock ?: return
         val model = LegacyBuiltinBedrockModel.get(LegacyBuiltinBedrockModel.TARGET) ?: return
         val facing = state.getValue(LegacyTargetBlock.FACING)
-        // 命名头颅骨骼仅在有归属玩家时由上游渲染；本地无归属字段，默认隐藏避免悬空头颅板。
-        model.getNode("head")?.visible = false
+        val upper = model.getNode("target_upper")
+        val head = model.getNode("head")
+        val tiltRadians = TargetLogic.targetUpperRadians(partialTicks, te.oRot, te.rot)
+        upper?.xRot = tiltRadians
+        head?.visible = false
 
         GlStateManager.pushMatrix()
-        GlStateManager.translate(x.toFloat() + 0.5f, y.toFloat() + 0.225f, z.toFloat() + 0.5f)
-        GlStateManager.rotate(facing.horizontalIndex * 90f, 0f, 1f, 0f)
+        GlStateManager.translate(x + 0.5, y + 0.225, z + 0.5)
+        GlStateManager.rotate(TargetLogic.targetYawDegrees(facing.horizontalIndex), 0f, 1f, 0f)
         GlStateManager.rotate(180f, 0f, 0f, 1f)
         GlStateManager.translate(0.0, -1.275, 0.0125)
 
@@ -46,6 +51,17 @@ internal class TargetTileEntityRenderer : TileEntitySpecialRenderer<TargetTileEn
         GlStateManager.enableRescaleNormal()
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
         model.render()
+
+        val owner = te.ownerName
+        if (!owner.isNullOrEmpty() && head != null) {
+            GlStateManager.pushMatrix()
+            GlStateManager.translate(0.0, 1.25, 0.0)
+            GlStateManager.rotate(Math.toDegrees(tiltRadians.toDouble()).toFloat(), 1f, 0f, 0f)
+            Minecraft.getMinecraft().textureManager.bindTexture(LegacySkinResolver.resolve(owner))
+            head.visible = true
+            head.render()
+            GlStateManager.popMatrix()
+        }
 
         GlStateManager.disableRescaleNormal()
         GlStateManager.popMatrix()
