@@ -45,7 +45,6 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageFpvControl>()
         registerC2S<ClientMessageFpvExit>()
         registerC2S<ClientMessageFpvReturn>()
-        registerC2S<ClientMessageAlbumOpen>()
         registerC2S<ClientMessageSetAttachmentVariant>()
         registerC2S<ClientMessageSetSlotAdapter>()
         // 协议版本协商回执（只能追加到 C2S 末尾）。
@@ -66,7 +65,6 @@ public object TACZNetworkHandler {
         registerS2C(ServerMessageShootState.Handler::class.java, ServerMessageShootState::class.java)
         registerS2C(ServerMessageFpvControlState.Handler::class.java, ServerMessageFpvControlState::class.java)
         registerS2C(ServerMessageFpvReturnState.Handler::class.java, ServerMessageFpvReturnState::class.java)
-        registerS2C(ServerMessageAlbumSync.Handler::class.java, ServerMessageAlbumSync::class.java)
         registerS2C(ServerMessageBulletHitBlock.Handler::class.java, ServerMessageBulletHitBlock::class.java)
         // 枪包数据同步分片 + 协议版本协商（只能追加到 S2C 末尾）。
         registerS2C(ServerMessageSyncGunPack.Handler::class.java, ServerMessageSyncGunPack::class.java)

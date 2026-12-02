@@ -15,7 +15,6 @@ import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.EntityFpvDrone
 import com.tacz.legacy.common.entity.EntityGrenade
 import com.tacz.legacy.common.network.TACZNetworkHandler
-import com.tacz.legacy.common.network.message.client.ClientMessageAlbumOpen
 import com.tacz.legacy.common.network.message.event.ServerMessageFpvControlState
 import com.tacz.legacy.common.resource.BoltType
 import com.tacz.legacy.common.resource.GunDataAccessor
@@ -69,8 +68,6 @@ internal object LegacyItems {
     internal val GRENADE: GrenadeItem = GrenadeItem().named("grenade", LegacyCreativeTabs.TACTICAL)
     internal val GUN_MOB_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem().named("gun_mob_spawn_egg", LegacyCreativeTabs.TACTICAL)
     internal val GUN_MOB_ELITE_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem(elite = true).named("gun_mob_elite_spawn_egg", LegacyCreativeTabs.TACTICAL)
-    internal val BLUEPRINT: BlueprintItem = BlueprintItem().named("blueprint", LegacyCreativeTabs.TACTICAL)
-    internal val BLUEPRINT_ALBUM: BlueprintAlbumItem = BlueprintAlbumItem().named("blueprint_album", LegacyCreativeTabs.TACTICAL)
     internal val BALLISTIC_VEST: BallisticVestItem = BallisticVestItem().named("ballistic_vest", LegacyCreativeTabs.TACTICAL)
     internal val TAB_ICON: TabIconItem = TabIconItem().apply {
         registryName = ResourceLocation(TACZLegacy.MOD_ID, "tab_icon")
@@ -97,8 +94,6 @@ internal object LegacyItems {
         GRENADE,
         GUN_MOB_EGG,
         GUN_MOB_ELITE_EGG,
-        BLUEPRINT,
-        BLUEPRINT_ALBUM,
         BALLISTIC_VEST,
         TAB_ICON,
         GUN_SMITH_TABLE,
@@ -137,78 +132,6 @@ internal object LegacyItems {
 internal open class LegacySimpleItem(maxStackSize: Int = 64) : Item() {
     init {
         this.maxStackSize = maxStackSize
-    }
-}
-
-/**
- * 旧世制式图纸（凭证占位）。
- *
- * NBT 记录指向的装备资源 id 与档位（[TIER_BASIC] / [TIER_ELITE]）。当前仅作收集凭证，
- * 工作台解锁 / 合成门控后续批次再接；高阶图纸由精英（头目）前代军伍掉落。
- */
-internal class BlueprintItem : Item() {
-
-    init {
-        maxStackSize = 16
-    }
-
-    @SideOnly(Side.CLIENT)
-    override fun addInformation(stack: ItemStack, worldIn: World?, tooltip: MutableList<String>, flagIn: ITooltipFlag) {
-        tooltip += "${TextFormatting.GRAY}${TextFormatting.ITALIC}${localized("tooltip.tacz.blueprint.lore")}"
-        val tier = getTier(stack)
-        val tierKey = if (tier == TIER_ELITE) "tooltip.tacz.blueprint.tier.elite" else "tooltip.tacz.blueprint.tier.basic"
-        tooltip += "${TextFormatting.GRAY}${localized(tierKey)}"
-        getTarget(stack)?.let { target ->
-            tooltip += "${TextFormatting.DARK_GRAY}$target"
-        }
-    }
-
-    internal companion object {
-        internal const val TAG_TARGET = "BlueprintTarget"
-        internal const val TAG_TIER = "BlueprintTier"
-        internal const val TIER_BASIC = "basic"
-        internal const val TIER_ELITE = "elite"
-
-        fun create(target: ResourceLocation, tier: String): ItemStack {
-            val stack = ItemStack(LegacyItems.BLUEPRINT)
-            val tag = NBTTagCompound()
-            tag.setString(TAG_TARGET, target.toString())
-            tag.setString(TAG_TIER, tier)
-            stack.tagCompound = tag
-            return stack
-        }
-
-        fun getTarget(stack: ItemStack): ResourceLocation? {
-            val str = stack.tagCompound?.getString(TAG_TARGET)?.takeIf { it.isNotBlank() } ?: return null
-            return runCatching { ResourceLocation(str) }.getOrNull()
-        }
-
-        fun getTier(stack: ItemStack): String =
-            stack.tagCompound?.getString(TAG_TIER)?.takeIf { it.isNotBlank() } ?: TIER_BASIC
-
-        private fun localized(key: String): String =
-            if (I18n.canTranslate(key)) I18n.translateToLocal(key) else key
-    }
-}
-
-/**
- * 制式档案册：常驻查看入口，右键向服务端请求收录集并打开图鉴屏。
- * 图纸本身仍是掉落凭证，本物品不参与合成或兑换。
- */
-internal class BlueprintAlbumItem : Item() {
-
-    init {
-        maxStackSize = 1
-    }
-
-    override fun onItemRightClick(worldIn: World, playerIn: EntityPlayer, handIn: EnumHand): ActionResult<ItemStack> {
-        TACZNetworkHandler.sendToServer(ClientMessageAlbumOpen())
-        return ActionResult.newResult(EnumActionResult.SUCCESS, playerIn.getHeldItem(handIn))
-    }
-
-    @SideOnly(Side.CLIENT)
-    override fun addInformation(stack: ItemStack, worldIn: World?, tooltip: MutableList<String>, flagIn: ITooltipFlag) {
-        tooltip += "${TextFormatting.GRAY}${TextFormatting.ITALIC}${I18n.translateToLocal("item.tacz.blueprint_album.lore")}"
     }
 }
 
