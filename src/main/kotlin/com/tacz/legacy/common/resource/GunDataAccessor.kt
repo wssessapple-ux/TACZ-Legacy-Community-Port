@@ -53,12 +53,17 @@ public object GunDataAccessor {
     }
 
     @JvmStatic
-    public fun getAttachmentMeleeData(attachmentId: ResourceLocation): AttachmentMeleeCombatData? {
+    public fun getAttachmentMeleeData(gunStack: ItemStack, attachmentId: ResourceLocation): AttachmentMeleeCombatData? {
         if (attachmentId == DefaultAssets.EMPTY_ATTACHMENT_ID) {
             return null
         }
-        val attachment = TACZGunPackRuntimeRegistry.getSnapshot().attachments[attachmentId] ?: return null
-        return AttachmentMeleeCombatData.fromRawJson(attachment.data.raw)
+        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val exclusiveMap = IGun.getIGunOrNull(gunStack)
+            ?.let { snapshot.guns[it.getGunId(gunStack)]?.data?.exclusiveAttachments }
+            ?: emptyMap()
+        val data = TACZGunPropertyResolver.attachmentDataFor(snapshot, attachmentId, exclusiveMap) ?: return null
+        // 近战数据在扫描期解析一次并挂在条目上缓存，避免冷却查询/动画驱动每 tick 重复 fromRawJson。
+        return data.meleeData
     }
 
     @JvmStatic
@@ -432,17 +437,63 @@ public class AttachmentMeleeCombatData(
     public val distance: Float,
     public val rangeAngle: Float,
     public val knockback: Float,
+    public val effects: List<MeleeEffectCombatData> = emptyList(),
 ) {
     public companion object {
         internal fun fromRawJson(raw: JsonObject): AttachmentMeleeCombatData? {
             val melee = raw.safeGetObject("melee") ?: return null
             return AttachmentMeleeCombatData(
-                prepTime = melee.getAsJsonPrimitive("prep")?.asFloat ?: 0.0f,
+                // 默认值对齐上游 attachment/MeleeData：prep=0.1、distance=1、range_angle=30、
+                // cooldown=0、damage=0、knockback=0
+                prepTime = melee.getAsJsonPrimitive("prep")?.asFloat ?: 0.1f,
                 cooldown = melee.getAsJsonPrimitive("cooldown")?.asFloat ?: 0.0f,
                 damage = melee.getAsJsonPrimitive("damage")?.asFloat ?: 0.0f,
-                distance = melee.getAsJsonPrimitive("distance")?.asFloat ?: 0.0f,
-                rangeAngle = melee.getAsJsonPrimitive("range_angle")?.asFloat ?: 0.0f,
+                distance = melee.getAsJsonPrimitive("distance")?.asFloat ?: 1.0f,
+                rangeAngle = melee.getAsJsonPrimitive("range_angle")?.asFloat ?: 30.0f,
                 knockback = melee.getAsJsonPrimitive("knockback")?.asFloat ?: 0.0f,
+                effects = melee.get("effects")
+                    ?.takeIf { it.isJsonArray }
+                    ?.asJsonArray
+                    ?.mapNotNull { element ->
+                        val obj = element.takeIf(JsonElement::isJsonObject)?.asJsonObject
+                            ?: return@mapNotNull null
+                        MeleeEffectCombatData.fromRawJson(obj)
+                    }
+                    ?: emptyList(),
+            )
+        }
+    }
+}
+
+/**
+ * 近战命中后施加的单条效果（对齐上游 attachment/MeleeData.effects 的 EffectData）。
+ * 默认包字段为 id/time/amplifier/hide_particles；兼容第三方包的 effect/duration 别名。
+ */
+public class MeleeEffectCombatData(
+    /** 药水效果注册名，解析失败时为 null（消费端跳过） */
+    public val effectId: ResourceLocation?,
+    /** 效果时长，单位：秒（施加时乘以 20 转为 tick） */
+    public val durationSeconds: Float,
+    /** 效果等级 */
+    public val amplifier: Int,
+    /** 对齐上游 EffectData.hide_particles，原样作为粒子显示参数 */
+    public val hideParticles: Boolean,
+) {
+    public companion object {
+        internal fun fromRawJson(raw: JsonObject): MeleeEffectCombatData? {
+            // 默认包字段是 id；effect 为兼容别名
+            val idText = raw.getAsJsonPrimitive("id")?.asString
+                ?: raw.getAsJsonPrimitive("effect")?.asString
+            val effectId = idText?.let { runCatching { ResourceLocation(it) }.getOrNull() }
+                ?: return null
+            return MeleeEffectCombatData(
+                effectId = effectId,
+                // 默认包字段是 time（秒）；duration 是第三方包兼容别名
+                durationSeconds = raw.getAsJsonPrimitive("time")?.asInt?.toFloat()
+                    ?: raw.getAsJsonPrimitive("duration")?.asFloat
+                    ?: 0f,
+                amplifier = raw.getAsJsonPrimitive("amplifier")?.asInt ?: 0,
+                hideParticles = raw.getAsJsonPrimitive("hide_particles")?.asBoolean ?: false,
             )
         }
     }

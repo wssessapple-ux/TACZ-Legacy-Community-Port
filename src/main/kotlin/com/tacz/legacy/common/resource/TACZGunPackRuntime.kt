@@ -171,6 +171,12 @@ internal data class TACZGunDataDefinition(
     val weight: Float,
     val aimTime: Float,
     val allowAttachmentTypes: List<String>,
+    /**
+     * exclusive_attachments：Map<配件ID, 独占 AttachmentData>。
+     * 命中即整份替换配件自身 data（复用同一套 readModifiers），由 Resolver.attachmentDataFor
+     * 在消费点做整份替换，不逐字段特判。
+     */
+    val exclusiveAttachments: Map<ResourceLocation, TACZAttachmentDataDefinition> = emptyMap(),
 )
 
 internal data class TACZAttachmentDataDefinition(
@@ -178,6 +184,8 @@ internal data class TACZAttachmentDataDefinition(
     val weight: Float,
     val extendedMagLevel: Int,
     val modifiers: Map<String, JsonProperty<*>>,
+    /** 近战数据解析结果缓存，避免近战冷却查询/动画驱动每 tick 重复 fromRawJson。 */
+    val meleeData: AttachmentMeleeCombatData? = null,
 )
 
 internal data class TACZBlockDataDefinition(
@@ -433,6 +441,10 @@ internal data class TACZRuntimeSnapshot(
     val attachmentVariantDisplays: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
     /** 槽位适配器 display 定义：assets 下 display/slot_adapters 目录的 json。 */
     val slotAdapterDisplays: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
+    /** 变体 data 段：data/<ns>/data/attachment_variants/<id>.json 的原始对象，被变体索引的 data 引用。 */
+    val attachmentVariantData: Map<ResourceLocation, JsonObject> = emptyMap(),
+    /** 槽位适配器 data 段：data/<ns>/data/slot_adapters/<id>.json 的原始对象，被适配器索引的 data 引用。 */
+    val slotAdapterData: Map<ResourceLocation, JsonObject> = emptyMap(),
     /** ADS 曲线预设：assets 下 ads_presets 目录的 json，被 gun display 的 ads_preset 引用。 */
     val adsPresets: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
     /**
@@ -577,6 +589,8 @@ internal object TACZGunPackScanner {
         val slotAdapterIndices = LinkedHashMap<ResourceLocation, TACZSlotAdapterIndexDefinition>()
         val attachmentVariantDisplays = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
         val slotAdapterDisplays = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
+        val attachmentVariantData = LinkedHashMap<ResourceLocation, JsonObject>()
+        val slotAdapterData = LinkedHashMap<ResourceLocation, JsonObject>()
         val adsPresets = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
         val particleDefinitions = mutableListOf<ResourceLocation>()
         val issues = mutableListOf<String>()
@@ -610,6 +624,8 @@ internal object TACZGunPackScanner {
         dst.slotAdapterIndices.putAll(src.slotAdapterIndices)
         dst.attachmentVariantDisplays.putAll(src.attachmentVariantDisplays)
         dst.slotAdapterDisplays.putAll(src.slotAdapterDisplays)
+        dst.attachmentVariantData.putAll(src.attachmentVariantData)
+        dst.slotAdapterData.putAll(src.slotAdapterData)
         dst.adsPresets.putAll(src.adsPresets)
         dst.particleDefinitions.addAll(src.particleDefinitions)
         dst.issues.addAll(src.issues)
@@ -640,6 +656,10 @@ internal object TACZGunPackScanner {
         Pattern.compile("^data/([a-z0-9_.-]+)/index/attachment_variants/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
     private val SLOT_ADAPTER_INDEX_PATTERN: Pattern =
         Pattern.compile("^data/([a-z0-9_.-]+)/index/slot_adapters/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    private val ATTACHMENT_VARIANT_DATA_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/data/attachment_variants/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    private val SLOT_ADAPTER_DATA_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/data/slot_adapters/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
     // 变体 / 槽位适配器 display 域（assets/<ns>/display/...）；data 数值/配置域仍留后。
     private val ATTACHMENT_VARIANT_DISPLAY_PATTERN: Pattern =
         Pattern.compile("^assets/([a-z0-9_.-]+)/display/attachment_variants/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
@@ -738,6 +758,42 @@ internal object TACZGunPackScanner {
                 blocks[id] = TACZLoadedBlock(id = id, index = index.copy(sort = index.sort.coerceIn(0, 65536)), data = data)
             }
 
+        // 变体索引装配：display 与 data 引用必须存在，坏索引剔除并记 issue（对齐 Next 校验）。
+        val attachmentVariantIndices = LinkedHashMap<ResourceLocation, TACZAttachmentVariantIndexDefinition>()
+        shared.attachmentVariantIndices.entries
+            .sortedWith(compareBy<Map.Entry<ResourceLocation, TACZAttachmentVariantIndexDefinition>> { it.value.sort.coerceIn(0, 65536) }.thenBy { it.key.toString() })
+            .forEach { (id, index) ->
+                val displayId = index.display
+                if (displayId == null || displayId !in shared.attachmentVariantDisplays) {
+                    shared.issues += "Attachment variant index $id references missing display $displayId."
+                    return@forEach
+                }
+                val dataId = index.data
+                if (dataId == null || dataId !in shared.attachmentVariantData) {
+                    shared.issues += "Attachment variant index $id references missing data ${dataId ?: "<null>"}."
+                    return@forEach
+                }
+                attachmentVariantIndices[id] = index.copy(sort = index.sort.coerceIn(0, 65536))
+            }
+
+        // 槽位适配器索引装配：同型校验。
+        val slotAdapterIndices = LinkedHashMap<ResourceLocation, TACZSlotAdapterIndexDefinition>()
+        shared.slotAdapterIndices.entries
+            .sortedWith(compareBy<Map.Entry<ResourceLocation, TACZSlotAdapterIndexDefinition>> { it.value.sort.coerceIn(0, 65536) }.thenBy { it.key.toString() })
+            .forEach { (id, index) ->
+                val displayId = index.display
+                if (displayId == null || displayId !in shared.slotAdapterDisplays) {
+                    shared.issues += "Slot adapter index $id references missing display $displayId."
+                    return@forEach
+                }
+                val dataId = index.data
+                if (dataId == null || dataId !in shared.slotAdapterData) {
+                    shared.issues += "Slot adapter index $id references missing data ${dataId ?: "<null>"}."
+                    return@forEach
+                }
+                slotAdapterIndices[id] = index.copy(sort = index.sort.coerceIn(0, 65536))
+            }
+
         return TACZRuntimeSnapshot(
             packs = shared.packs.toMap(),
             packInfos = shared.packInfos.toMap(),
@@ -755,10 +811,12 @@ internal object TACZGunPackScanner {
             blockDisplays = shared.blockDisplays.toMap(),
             dataScripts = shared.dataScripts.toMap(),
             lootInjections = shared.lootInjections.toList(),
-            attachmentVariantIndices = shared.attachmentVariantIndices.toMap(),
-            slotAdapterIndices = shared.slotAdapterIndices.toMap(),
+            attachmentVariantIndices = attachmentVariantIndices.toMap(),
+            slotAdapterIndices = slotAdapterIndices.toMap(),
             attachmentVariantDisplays = shared.attachmentVariantDisplays.toMap(),
             slotAdapterDisplays = shared.slotAdapterDisplays.toMap(),
+            attachmentVariantData = shared.attachmentVariantData.toMap(),
+            slotAdapterData = shared.slotAdapterData.toMap(),
             adsPresets = shared.adsPresets.toMap(),
             particleDefinitions = shared.particleDefinitions.toList(),
             translations = shared.translations.mapValues { (_, values) -> values.toMap() },
@@ -868,7 +926,7 @@ internal object TACZGunPackScanner {
                     GUN_DATA_PATTERN.matcher(entryName).matches() -> {
                         val id = resourceIdFrom(entryName, GUN_DATA_PATTERN)
                         val jsonObject = TACZJson.parseObject(requireNotNull(source.readText(entryName)))
-                        result.gunData[id] = parseGunData(jsonObject)
+                        result.gunData[id] = parseGunData(jsonObject, id, result.issues)
                     }
                     ATTACHMENT_INDEX_PATTERN.matcher(entryName).matches() -> {
                         val id = resourceIdFrom(entryName, ATTACHMENT_INDEX_PATTERN)
@@ -879,12 +937,9 @@ internal object TACZGunPackScanner {
                         val id = resourceIdFrom(entryName, ATTACHMENT_DATA_PATTERN)
                         val rawText = requireNotNull(source.readText(entryName))
                         val jsonObject = TACZJson.parseObject(rawText)
-                        result.attachmentData[id] = TACZAttachmentDataDefinition(
-                            raw = jsonObject,
-                            weight = jsonObject.floatValue("weight"),
-                            extendedMagLevel = jsonObject.intValue("extended_mag_level"),
-                            modifiers = TACZAttachmentModifierRegistry.readModifiers(rawText, jsonObject),
-                        )
+                        val data = toAttachmentData(jsonObject, rawText, result.issues, "Attachment data $id")
+                            ?: return@forEach
+                        result.attachmentData[id] = data
                     }
                     AMMO_INDEX_PATTERN.matcher(entryName).matches() -> {
                         val id = resourceIdFrom(entryName, AMMO_INDEX_PATTERN)
@@ -973,6 +1028,14 @@ internal object TACZGunPackScanner {
                         val index = TACZJson.fromJson(requireNotNull(source.readText(entryName)), TACZSlotAdapterIndexDefinition::class.java)
                         result.slotAdapterIndices[id] = index
                     }
+                    ATTACHMENT_VARIANT_DATA_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, ATTACHMENT_VARIANT_DATA_PATTERN)
+                        result.attachmentVariantData[id] = TACZJson.parseObject(requireNotNull(source.readText(entryName)))
+                    }
+                    SLOT_ADAPTER_DATA_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, SLOT_ADAPTER_DATA_PATTERN)
+                        result.slotAdapterData[id] = TACZJson.parseObject(requireNotNull(source.readText(entryName)))
+                    }
                     ATTACHMENT_VARIANT_DISPLAY_PATTERN.matcher(entryName).matches() -> {
                         val id = resourceIdFrom(entryName, ATTACHMENT_VARIANT_DISPLAY_PATTERN)
                         result.attachmentVariantDisplays[id] = TACZDisplayDefinition(id, TACZJson.parseObject(requireNotNull(source.readText(entryName))))
@@ -1035,16 +1098,123 @@ internal object TACZGunPackScanner {
         return TACZLootInjectionDefinition(id = id, lootTables = normalized.lootTables, pools = pools)
     }
 
-    private fun parseGunData(jsonObject: JsonObject): TACZGunDataDefinition = TACZGunDataDefinition(
-        raw = jsonObject,
-        ammoId = jsonObject.resourceLocation("ammo"),
-        ammoAmount = jsonObject.intValue("ammo_amount"),
-        extendedMagAmmoAmount = jsonObject.intArray("extended_mag_ammo_amount"),
-        roundsPerMinute = jsonObject.intValue("rpm"),
-        weight = jsonObject.floatValue("weight"),
-        aimTime = jsonObject.floatValue("aim_time"),
-        allowAttachmentTypes = jsonObject.stringArray("allow_attachment_types"),
-    )
+    /**
+     * 统一把「配件 data 文件」与「枪的 exclusive_attachments 条目」解析成同构的 TACZAttachmentDataDefinition。
+     *
+     * @param enforceHardThreshold 坏 modifier 占多数时是否整件放弃（返回 null）。只对独占条目开启：
+     *        独占语义要求"整份替换或整份回落"，留半套数值最难察觉；普通配件无下一级回落，整件丢弃会让
+     *        配件从创造栏/渲染/消费里全面消失，所以普通条目只走 reader 级隔离、丢坏字段留其余。
+     */
+    private fun toAttachmentData(
+        jsonObject: JsonObject,
+        rawText: String = jsonObject.toString(),
+        issues: MutableList<String>? = null,
+        issuePrefix: String = "",
+        enforceHardThreshold: Boolean = false,
+    ): TACZAttachmentDataDefinition? {
+        val stats = TACZModifierReadStats()
+        val modifiers = TACZAttachmentModifierRegistry.readModifiers(rawText, jsonObject, issues, issuePrefix, stats)
+        if (stats.rejected) {
+            if (enforceHardThreshold) {
+                issues?.add("$issuePrefix rejected: ${stats.describe()}; the whole entry is dropped.")
+                return null
+            }
+            issues?.add(
+                "$issuePrefix: ${stats.describe()}; the bad modifier(s) are skipped and the entry is kept " +
+                    "with the remaining ones.",
+            )
+        }
+        return TACZAttachmentDataDefinition(
+            raw = jsonObject,
+            weight = jsonObject.floatValue("weight"),
+            extendedMagLevel = jsonObject.intValue("extended_mag_level"),
+            modifiers = modifiers,
+            meleeData = parseAttachmentMeleeData(jsonObject, issues, issuePrefix),
+        )
+    }
+
+    /**
+     * 近战段解析失败只丢掉近战数据并记 issue，不拖垮整条配件（与 reader 级隔离同一取向）。
+     */
+    private fun parseAttachmentMeleeData(
+        jsonObject: JsonObject,
+        issues: MutableList<String>?,
+        issuePrefix: String,
+    ): AttachmentMeleeCombatData? = try {
+        AttachmentMeleeCombatData.fromRawJson(jsonObject)
+    } catch (throwable: Throwable) {
+        val detail = "$issuePrefix 'melee' parse failed " +
+            "(${throwable.javaClass.simpleName}: ${throwable.message}); melee data dropped."
+        if (issues != null) issues.add(detail) else TACZLegacy.logger.warn("[GunPackRuntime] {}", detail)
+        null
+    }
+
+    private fun parseGunData(
+        jsonObject: JsonObject,
+        dataId: ResourceLocation,
+        issues: MutableList<String>,
+    ): TACZGunDataDefinition {
+        val issuePrefix = "Gun data $dataId"
+        return TACZGunDataDefinition(
+            raw = jsonObject,
+            ammoId = jsonObject.resourceLocation("ammo"),
+            ammoAmount = jsonObject.intValue("ammo_amount"),
+            extendedMagAmmoAmount = jsonObject.intArray("extended_mag_ammo_amount"),
+            roundsPerMinute = jsonObject.intValue("rpm"),
+            weight = jsonObject.floatValue("weight"),
+            aimTime = jsonObject.floatValue("aim_time"),
+            allowAttachmentTypes = jsonObject.stringArray("allow_attachment_types"),
+            // exclusive_attachments: Map<配件ID, 独占 AttachmentData>，命中即整份替换配件自身 data。
+            // 容器级：字段不是 object 只记 issue，不让 getAsJsonObject 抛出去丢整把枪；
+            // 条目级：单条格式错误只跳过该条目并记 issue。
+            exclusiveAttachments = run {
+                val rawExclusive = jsonObject.get("exclusive_attachments")
+                if (rawExclusive == null) return@run emptyMap()
+                if (!rawExclusive.isJsonObject) {
+                    issues += "$issuePrefix exclusive_attachments is not a JSON object " +
+                        "(${rawExclusive.javaClass.simpleName}); ignored."
+                    return@run emptyMap()
+                }
+                rawExclusive.asJsonObject.entrySet().mapNotNull { entry ->
+                    val key = entry.key
+                    val id = runCatching { ResourceLocation(key) }.getOrNull()
+                    if (id == null) {
+                        issues += "$issuePrefix exclusive_attachments['$key']: invalid id; skipped."
+                        return@mapNotNull null
+                    }
+                    if (!key.contains(':')) {
+                        // 无命名空间键会被 ResourceLocation 默认成 minecraft:xxx，通常匹配不到任何配件，
+                        // 表现为"写了独占却完全没生效"，记 issue 提示。
+                        issues += "$issuePrefix exclusive_attachments['$key'] has no namespace; " +
+                            "it resolves to $id and likely never matches an attachment."
+                    }
+                    val data = entry.value?.takeIf { it.isJsonObject }?.asJsonObject
+                    if (data == null) {
+                        issues += "$issuePrefix exclusive_attachments['$key']: value is not a JSON object; skipped."
+                        return@mapNotNull null
+                    }
+                    val parsed = try {
+                        toAttachmentData(
+                            data,
+                            issues = issues,
+                            issuePrefix = "$issuePrefix exclusive_attachments['$key']",
+                            // 独占条目才启用硬阈值：没有下一级回落，留半套数值最难察觉
+                            enforceHardThreshold = true,
+                        )
+                    } catch (throwable: Throwable) {
+                        issues += "$issuePrefix exclusive_attachments['$key']: parse failed " +
+                            "(${throwable.javaClass.simpleName}: ${throwable.message}); skipped."
+                        return@mapNotNull null
+                    }
+                    if (parsed == null) {
+                        // 整件失败：该条 exclusive 不生效，回落普通配件数据（见 attachmentDataFor）
+                        return@mapNotNull null
+                    }
+                    id to parsed
+                }.toMap()
+            },
+        )
+    }
 
     private fun parseBlockData(jsonObject: JsonObject): TACZBlockDataDefinition {
         val tabs = jsonObject.getAsJsonArray("tabs")
@@ -1139,11 +1309,34 @@ internal object TACZAttachmentModifierRegistry {
         "movement_speed" to TACZMovementSpeedModifierReader,
     )
 
-    internal fun readModifiers(rawJson: String, jsonObject: JsonObject): Map<String, JsonProperty<*>> {
+    internal fun readModifiers(
+        rawJson: String,
+        jsonObject: JsonObject,
+        issues: MutableList<String>? = null,
+        issuePrefix: String = "",
+        stats: TACZModifierReadStats? = null,
+    ): Map<String, JsonProperty<*>> {
         val result = LinkedHashMap<String, JsonProperty<*>>()
         readers.forEach { (id, reader) ->
-            val property = reader.read(rawJson, jsonObject) ?: return@forEach
-            property.initComponents()
+            val property = try {
+                reader.read(rawJson, jsonObject)
+            } catch (throwable: Throwable) {
+                val detail = "$issuePrefix modifier '$id' parse failed " +
+                    "(${throwable.javaClass.simpleName}: ${throwable.message}); skipped."
+                if (issues != null) issues.add(detail) else TACZLegacy.logger.warn("[GunPackRuntime] {}", detail)
+                stats?.let { it.failed++ }
+                null
+            } ?: return@forEach
+            try {
+                property.initComponents()
+            } catch (throwable: Throwable) {
+                val detail = "$issuePrefix modifier '$id' initComponents failed " +
+                    "(${throwable.javaClass.simpleName}: ${throwable.message}); skipped."
+                if (issues != null) issues.add(detail) else TACZLegacy.logger.warn("[GunPackRuntime] {}", detail)
+                stats?.let { it.failed++ }
+                return@forEach
+            }
+            stats?.let { it.succeeded++ }
             result[id] = property
         }
         return result
@@ -1180,6 +1373,20 @@ internal object TACZAttachmentModifierRegistry {
     }
 
     internal fun registeredModifierIds(): Set<String> = readers.keys.toSet()
+}
+
+/**
+ * reader 级隔离的统计（硬阈值补救）：失败数不少于成功数时判整件失败，调用方可丢弃整个条目，
+ * 避免"坏字段夹在好字段里静默丢失"形成最难察觉的半套数值中间态。
+ */
+internal class TACZModifierReadStats {
+    var succeeded: Int = 0
+    var failed: Int = 0
+
+    val rejected: Boolean
+        get() = failed > 0 && failed >= succeeded
+
+    fun describe(): String = "$failed of ${succeeded + failed} modifier(s) failed to parse"
 }
 
 /**

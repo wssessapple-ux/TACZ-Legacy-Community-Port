@@ -352,7 +352,8 @@ public object LegacyMuzzleParticles {
      *  本地尚未落地 C10 exclusive_attachments 整份替换，exclusiveMap 固定为空。 */
     private fun resolveAttachmentEffect(stack: ItemStack, iGun: IGun): MuzzleAttachmentEffect {
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
-        val exclusive: Map<ResourceLocation, com.tacz.legacy.common.resource.TACZAttachmentDataDefinition> = emptyMap()
+        val exclusive: Map<ResourceLocation, com.tacz.legacy.common.resource.TACZAttachmentDataDefinition> =
+            snapshot.guns[iGun.getGunId(stack)]?.data?.exclusiveAttachments ?: emptyMap()
         var attachmentId = iGun.getAttachmentId(stack, AttachmentType.MUZZLE)
         if (attachmentId == DefaultAssets.EMPTY_ATTACHMENT_ID) {
             attachmentId = iGun.getBuiltInAttachmentId(stack, AttachmentType.MUZZLE)

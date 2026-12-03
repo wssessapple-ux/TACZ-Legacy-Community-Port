@@ -7,6 +7,7 @@ import com.tacz.legacy.common.item.LegacyItems
 import com.tacz.legacy.common.resource.GunDataAccessor
 import com.tacz.legacy.common.resource.TACZGunPackPresentation
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
+import com.tacz.legacy.common.resource.TACZGunPropertyResolver
 import net.minecraft.item.ItemStack
 
 internal data class LegacyRefitInventorySlot(
@@ -163,8 +164,11 @@ internal object LegacyGunRefitRuntime {
         val baseAmmoAmount = gunEntry.data.ammoAmount.coerceAtLeast(0)
         val extendedMagAmmoAmount = gunEntry.data.extendedMagAmmoAmount ?: return baseAmmoAmount
         val magAttachmentId = iGun.getAttachmentId(gunStack, AttachmentType.EXTENDED_MAG)
-        val magAttachment = snapshot.attachments[magAttachmentId] ?: return baseAmmoAmount
-        val extendedMagLevel = magAttachment.data.extendedMagLevel.coerceIn(0, 3)
+        // C10：exclusive_attachments 命中时用独占数据的 extended_mag_level（整份替换语义）
+        val magData = TACZGunPropertyResolver.attachmentDataFor(
+            snapshot, magAttachmentId, gunEntry.data.exclusiveAttachments,
+        ) ?: return baseAmmoAmount
+        val extendedMagLevel = magData.extendedMagLevel.coerceIn(0, 3)
         if (extendedMagLevel <= 0) {
             return baseAmmoAmount
         }

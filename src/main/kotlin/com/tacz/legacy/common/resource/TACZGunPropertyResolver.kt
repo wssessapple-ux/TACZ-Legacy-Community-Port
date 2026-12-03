@@ -57,7 +57,7 @@ internal object TACZGunPropertyResolver {
     /**
      * 取"该配件在当前枪上实际生效的数据"。
      * 对齐上游 exclusive_attachments 语义：枪的独占附件命中时整份替换配件自身 data；
-     * 未命中回落配件索引 data。本地尚未落地 C10 独占替换，exclusiveMap 默认空映射。
+     * 未命中回落配件索引 data。
      */
     internal fun attachmentDataFor(
         snapshot: TACZRuntimeSnapshot,
@@ -65,6 +65,14 @@ internal object TACZGunPropertyResolver {
         exclusiveMap: Map<ResourceLocation, TACZAttachmentDataDefinition> = emptyMap(),
     ): TACZAttachmentDataDefinition? =
         exclusiveMap[attachmentId] ?: snapshot.attachments[attachmentId]?.data
+
+    /** 当前枪的独占配件 data 映射；枪数据缺失时回落空映射。 */
+    private fun exclusiveMapFor(
+        snapshot: TACZRuntimeSnapshot,
+        stack: ItemStack,
+        iGun: IGun,
+    ): Map<ResourceLocation, TACZAttachmentDataDefinition> =
+        snapshot.guns[iGun.getGunId(stack)]?.data?.exclusiveAttachments ?: emptyMap()
 
     /**
      * 兼容层 ③ C1-1：收集枪上所有配件对某属性的 numeric modifier（GUI 与玩法共用同一实现）。
@@ -74,9 +82,11 @@ internal object TACZGunPropertyResolver {
         snapshot: TACZRuntimeSnapshot,
         attachmentIds: List<ResourceLocation>,
         key: String,
+        exclusiveMap: Map<ResourceLocation, TACZAttachmentDataDefinition> = emptyMap(),
     ): List<Modifier> {
         return attachmentIds.mapNotNull { attachmentId ->
-            snapshot.attachments[attachmentId]?.data?.modifiers?.get(key)?.getValue() as? Modifier
+            attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+                ?.modifiers?.get(key)?.getValue() as? Modifier
         }
     }
 
@@ -96,15 +106,16 @@ internal object TACZGunPropertyResolver {
     /** 兼容层 ③：收集枪上所有配件的子弹战斗属性 modifier，供玩法侧 eval 后覆盖子弹属性。 */
     internal fun collectAttachmentModifiers(stack: ItemStack, iGun: IGun): AttachmentModifierLists {
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val exclusiveMap = exclusiveMapFor(snapshot, stack, iGun)
         val attachmentIds = collectAttachmentIds(stack, iGun)
         // 可变列表供 AttachmentPropertyEvent 消费者直接增删（与返回值共享引用）。
-        val armorIgnore = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "armor_ignore"))
-        val headShot = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "head_shot"))
-        val pierce = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "pierce"))
-        val knockback = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "knockback"))
-        val damage = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "damage"))
-        val ammoSpeed = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "ammo_speed"))
-        val effectiveRange = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "effective_range"))
+        val armorIgnore = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "armor_ignore", exclusiveMap))
+        val headShot = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "head_shot", exclusiveMap))
+        val pierce = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "pierce", exclusiveMap))
+        val knockback = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "knockback", exclusiveMap))
+        val damage = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "damage", exclusiveMap))
+        val ammoSpeed = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "ammo_speed", exclusiveMap))
+        val effectiveRange = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "effective_range", exclusiveMap))
         val collected = AttachmentModifierLists(
             armorIgnore = armorIgnore,
             headShot = headShot,
@@ -113,9 +124,10 @@ internal object TACZGunPropertyResolver {
             damage = damage,
             ammoSpeed = ammoSpeed,
             effectiveRange = effectiveRange,
-            // C2-exp：explosion 整份走 snapshot 直接索引（无 C10 独占替换时即生效 data）
+            // C10：独占数据同样整份替换，统一走 attachmentDataFor 的生效 data
             explosion = attachmentIds.mapNotNull { attachmentId ->
-                snapshot.attachments[attachmentId]?.data?.modifiers?.get("explosion")?.getValue() as? TACZExplosionModifierValue
+                attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+                    ?.modifiers?.get("explosion")?.getValue() as? TACZExplosionModifierValue
             },
         )
         // 上游 AttachmentPropertyManager.postChangeEvent 等价——收集完成后广播，其他模组可增删 modifier。
@@ -137,9 +149,10 @@ internal object TACZGunPropertyResolver {
     /** 兼容层 ③ C1-3/C1-4：按单个属性键收集当前枪配件的 numeric modifier（射速、开镜时长等）。 */
     internal fun collectGunNumericModifiers(stack: ItemStack, iGun: IGun, key: String): List<Modifier> {
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val exclusiveMap = exclusiveMapFor(snapshot, stack, iGun)
         val attachmentIds = collectAttachmentIds(stack, iGun)
         if (attachmentIds.isEmpty()) return emptyList()
-        return collectNumericModifiers(snapshot, attachmentIds, key)
+        return collectNumericModifiers(snapshot, attachmentIds, key, exclusiveMap)
     }
 
     internal fun resolveBulletAmount(stack: ItemStack, iGun: IGun, gunData: GunCombatData): Int {
@@ -157,9 +170,11 @@ internal object TACZGunPropertyResolver {
         val raw = snapshot.guns[gunId]?.data?.raw ?: return DEFAULT_INACCURACY
         val adjust = parseFireModeAdjust(raw, iGun.getFireMode(stack))
         val defaults = parseInaccuracyDefaults(raw, adjust)
+        val exclusiveMap = exclusiveMapFor(snapshot, stack, iGun)
         val modifiers = collectAttachmentIds(stack, iGun).mapNotNull { attachmentId ->
             @Suppress("UNCHECKED_CAST")
-            snapshot.attachments[attachmentId]?.data?.modifiers?.get("inaccuracy")?.getValue() as? Map<String, Modifier>
+            attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+                ?.modifiers?.get("inaccuracy")?.getValue() as? Map<String, Modifier>
         }
         return TACZAttachmentModifierRegistry.evalInaccuracy(modifiers, defaults)
     }
@@ -191,9 +206,11 @@ internal object TACZGunPropertyResolver {
      */
     internal fun resolveRecoilPush(stack: ItemStack, iGun: IGun, gunData: GunCombatData): GunRecoilPushData? {
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val exclusiveMap = exclusiveMapFor(snapshot, stack, iGun)
         var value = gunData.recoilPush
         collectAttachmentIds(stack, iGun).forEach { attachmentId ->
-            val typed = snapshot.attachments[attachmentId]?.data?.modifiers
+            val typed = attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+                ?.modifiers
                 ?.get("recoil_push")
                 ?.getValue() as? GunRecoilPushData
             if (typed != null) {
@@ -223,8 +240,10 @@ internal object TACZGunPropertyResolver {
         val raw = snapshot.guns[gunId]?.data?.raw ?: return null
         val recoilObject = raw.jsonObject("recoil") ?: return null
         val recoilDefaults = parseRecoilDefaults(raw)
+        val exclusiveMap = exclusiveMapFor(snapshot, stack, iGun)
         val recoilModifiers = collectAttachmentIds(stack, iGun).mapNotNull { attachmentId ->
-            snapshot.attachments[attachmentId]?.data?.modifiers?.get("recoil")?.getValue() as? TACZRecoilModifierValue
+            attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+                ?.modifiers?.get("recoil")?.getValue() as? TACZRecoilModifierValue
         }
         val recoilCache = TACZAttachmentModifierRegistry.evalRecoil(recoilModifiers, recoilDefaults.first, recoilDefaults.second)
         val zoom = iGun.getAimingZoom(stack).coerceAtLeast(1f)

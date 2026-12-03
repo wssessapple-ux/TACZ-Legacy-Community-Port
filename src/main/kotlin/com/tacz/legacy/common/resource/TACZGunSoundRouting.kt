@@ -25,7 +25,8 @@ public object TACZGunSoundRouting {
             else gun.getBuiltInAttachmentId(stack, AttachmentType.MUZZLE)
         if (id == DefaultAssets.EMPTY_ATTACHMENT_ID) return false
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
-        val value = TACZGunPropertyResolver.attachmentDataFor(snapshot, id)
+        val exclusive = snapshot.guns[gun.getGunId(stack)]?.data?.exclusiveAttachments ?: emptyMap()
+        val value = TACZGunPropertyResolver.attachmentDataFor(snapshot, id, exclusive)
             ?.modifiers?.get("silence")?.getValue() as? TACZSilenceModifierValue
         return value?.useSilenceSound == true
     }
@@ -37,16 +38,17 @@ public object TACZGunSoundRouting {
         val modifiers = mutableListOf<Modifier>()
         val useSilenceFlags = mutableListOf<Boolean>()
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        // C10：独占命中整份替换配件 data，silence 也必须走同一份数据。
+        val exclusiveMap = snapshot.guns[iGun.getGunId(stack)]?.data?.exclusiveAttachments ?: emptyMap()
 
         collectAttachmentIds(stack, iGun).forEach { attachmentId ->
-            val typed = snapshot.attachments[attachmentId]
-                ?.data
+            val parsed = TACZGunPropertyResolver.attachmentDataFor(snapshot, attachmentId, exclusiveMap)
                 ?.modifiers
                 ?.get("silence")
                 ?.getValue() as? TACZSilenceModifierValue
                 ?: return@forEach
-            modifiers += typed.distance
-            useSilenceFlags += typed.useSilenceSound
+            modifiers += parsed.distance
+            useSilenceFlags += parsed.useSilenceSound
         }
 
         val distance = ModifierEvaluator.eval(modifiers, defaultDistance.toDouble()).roundToInt().coerceAtLeast(0)

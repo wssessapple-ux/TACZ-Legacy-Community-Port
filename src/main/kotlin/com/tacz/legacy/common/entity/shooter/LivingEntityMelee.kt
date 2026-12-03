@@ -11,8 +11,11 @@ import com.tacz.legacy.common.resource.AttachmentMeleeCombatData
 import com.tacz.legacy.common.resource.GunDataAccessor
 import com.tacz.legacy.common.resource.GunDefaultMeleeCombatData
 import com.tacz.legacy.common.resource.GunMeleeCombatData
+import com.tacz.legacy.common.resource.MeleeEffectCombatData
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.item.ItemStack
+import net.minecraft.potion.Potion
+import net.minecraft.potion.PotionEffect
 import net.minecraft.util.DamageSource
 import net.minecraft.util.math.AxisAlignedBB
 import net.minecraft.util.math.Vec3d
@@ -69,7 +72,8 @@ public class LivingEntityMelee(
         // 原来"按下 → 服务端排主线程 → 等 prep(默认0.1秒=2tick) → 结算"，
         // 手感 100~200ms，表现为"砍了没反应、过一下才掉血"。
         val effective = resolveEffectiveMeleeData(currentGunItem, iGun, meleeData) ?: return
-        executeDefaultMeleeDamage(effective)
+        val effects = collectAttachmentMeleeEffects(currentGunItem, iGun)
+        executeDefaultMeleeDamage(effective, effects)
     }
 
     /**
@@ -92,7 +96,7 @@ public class LivingEntityMelee(
             if (type == AttachmentType.NONE) continue
             val attachmentId = iGun.getAttachmentId(gunItem, type)
             val builtInId = iGun.getBuiltInAttachmentId(gunItem, type)
-            val melee = resolveAttachmentMelee(attachmentId) ?: resolveAttachmentMelee(builtInId) ?: continue
+            val melee = resolveAttachmentMelee(gunItem, attachmentId) ?: resolveAttachmentMelee(gunItem, builtInId) ?: continue
             if (melee.damage > 0f) damage = maxOf(damage, melee.damage)
             // 配件的 distance 替换 default 的一截，再与枪械的延升值相加
             distance = (distance - base.distance) + maxOf(base.distance, melee.distance)
@@ -122,11 +126,24 @@ public class LivingEntityMelee(
         )
     }
 
-    private fun resolveAttachmentMelee(attachmentId: net.minecraft.util.ResourceLocation?): AttachmentMeleeCombatData? {
+    private fun resolveAttachmentMelee(gunItem: ItemStack, attachmentId: net.minecraft.util.ResourceLocation?): AttachmentMeleeCombatData? {
         if (attachmentId == null || attachmentId == DefaultAssets.EMPTY_ATTACHMENT_ID) {
             return null
         }
-        return GunDataAccessor.getAttachmentMeleeData(attachmentId)
+        return GunDataAccessor.getAttachmentMeleeData(gunItem, attachmentId)
+    }
+
+    /** 汇总枪上所有配件近战段附带的药水效果（刺刀/枪托命中后施加）。 */
+    private fun collectAttachmentMeleeEffects(gunItem: ItemStack, iGun: IGun): List<MeleeEffectCombatData> {
+        val effects = mutableListOf<MeleeEffectCombatData>()
+        for (type in AttachmentType.values()) {
+            if (type == AttachmentType.NONE) continue
+            val attachmentId = iGun.getAttachmentId(gunItem, type)
+            val builtInId = iGun.getBuiltInAttachmentId(gunItem, type)
+            resolveAttachmentMelee(gunItem, attachmentId)?.let { effects += it.effects }
+            resolveAttachmentMelee(gunItem, builtInId)?.let { effects += it.effects }
+        }
+        return effects
     }
 
     /**
@@ -153,7 +170,7 @@ public class LivingEntityMelee(
         return if (coolDown < 0) 0 else coolDown
     }
 
-    private fun executeDefaultMeleeDamage(mData: GunDefaultMeleeCombatData) {
+    private fun executeDefaultMeleeDamage(mData: GunDefaultMeleeCombatData, effects: List<MeleeEffectCombatData>) {
         val look = shooter.lookVec
         val eyePos = Vec3d(shooter.posX, shooter.posY + shooter.eyeHeight, shooter.posZ)
 
@@ -194,6 +211,7 @@ public class LivingEntityMelee(
             entity.hurtResistantTime = 0
             val applied = entity.attackEntityFrom(createMeleeDamageSource(), mData.damage)
             if (applied) {
+                applyMeleeEffects(entity, effects)
                 // 击退取水平方向，避免把目标垂直弹飞
                 val knockDir = if (horizontal > 1.0E-6) {
                     Vec3d(dx / horizontal, 0.0, dz / horizontal)
@@ -231,5 +249,21 @@ public class LivingEntityMelee(
         )
         target.addVelocity(direction.x * knockback * 0.6, 0.1, direction.z * knockback * 0.6)
         target.velocityChanged = true
+    }
+
+    /**
+     * 逐个施加 melee.effects（对齐上游近战命中后的效果处理）。
+     * effectId 无效时跳过；时长秒转 tick，amplifier 下限 0。
+     */
+    private fun applyMeleeEffects(target: EntityLivingBase, effects: List<MeleeEffectCombatData>) {
+        for (effect in effects) {
+            val effectId = effect.effectId ?: continue
+            val potion = Potion.getPotionFromResourceLocation(effectId.toString()) ?: continue
+            val duration = (effect.durationSeconds * 20f).toInt().coerceAtLeast(0)
+            val amplifier = effect.amplifier.coerceAtLeast(0)
+            target.addPotionEffect(
+                PotionEffect(potion, duration, amplifier, false, effect.hideParticles),
+            )
+        }
     }
 }

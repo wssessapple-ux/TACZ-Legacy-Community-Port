@@ -1075,15 +1075,16 @@ internal class GunRefitScreen : GuiScreen() {
 			}
 		}
 
-		val adsModifiers = collectNumericModifiers(snapshot, attachmentIds, "ads")
-		val rpmModifiers = collectNumericModifiers(snapshot, attachmentIds, "rpm")
-		val damageModifiers = collectNumericModifiers(snapshot, attachmentIds, "damage")
-		val ammoSpeedModifiers = collectNumericModifiers(snapshot, attachmentIds, "ammo_speed")
-		val armorIgnoreModifiers = collectNumericModifiers(snapshot, attachmentIds, "armor_ignore")
-		val headShotModifiers = collectNumericModifiers(snapshot, attachmentIds, "head_shot")
-		val weightModifiers = collectNumericModifiers(snapshot, attachmentIds, "weight_modifier")
-		val inaccuracyModifiers = collectInaccuracyModifiers(snapshot, attachmentIds)
-		val recoilModifiers = collectRecoilModifiers(snapshot, attachmentIds)
+		val exclusiveMap = gunEntry.data.exclusiveAttachments
+		val adsModifiers = collectNumericModifiers(snapshot, attachmentIds, "ads", exclusiveMap)
+		val rpmModifiers = collectNumericModifiers(snapshot, attachmentIds, "rpm", exclusiveMap)
+		val damageModifiers = collectNumericModifiers(snapshot, attachmentIds, "damage", exclusiveMap)
+		val ammoSpeedModifiers = collectNumericModifiers(snapshot, attachmentIds, "ammo_speed", exclusiveMap)
+		val armorIgnoreModifiers = collectNumericModifiers(snapshot, attachmentIds, "armor_ignore", exclusiveMap)
+		val headShotModifiers = collectNumericModifiers(snapshot, attachmentIds, "head_shot", exclusiveMap)
+		val weightModifiers = collectNumericModifiers(snapshot, attachmentIds, "weight_modifier", exclusiveMap)
+		val inaccuracyModifiers = collectInaccuracyModifiers(snapshot, attachmentIds, exclusiveMap)
+		val recoilModifiers = collectRecoilModifiers(snapshot, attachmentIds, exclusiveMap)
 		val inaccuracyDefaults = parseInaccuracyDefaults(gunEntry.data.raw, adjust)
 		val recoilDefaults = parseRecoilDefaults(gunEntry.data.raw)
 		val recoilCache = TACZAttachmentModifierRegistry.evalRecoil(recoilModifiers, recoilDefaults.first, recoilDefaults.second)
@@ -1117,28 +1118,37 @@ internal class GunRefitScreen : GuiScreen() {
 		snapshot: com.tacz.legacy.common.resource.TACZRuntimeSnapshot,
 		attachmentIds: List<ResourceLocation>,
 		key: String,
+		exclusiveMap: Map<ResourceLocation, com.tacz.legacy.common.resource.TACZAttachmentDataDefinition> = emptyMap(),
 	): List<Modifier> {
 		return attachmentIds.mapNotNull { attachmentId ->
-			snapshot.attachments[attachmentId]?.data?.modifiers?.get(key)?.getValue() as? Modifier
+			com.tacz.legacy.common.resource.TACZGunPropertyResolver
+				.attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+				?.modifiers?.get(key)?.getValue() as? Modifier
 		}
 	}
 
 	private fun collectInaccuracyModifiers(
 		snapshot: com.tacz.legacy.common.resource.TACZRuntimeSnapshot,
 		attachmentIds: List<ResourceLocation>,
+		exclusiveMap: Map<ResourceLocation, com.tacz.legacy.common.resource.TACZAttachmentDataDefinition> = emptyMap(),
 	): List<Map<String, Modifier>> {
 		return attachmentIds.mapNotNull { attachmentId ->
 			@Suppress("UNCHECKED_CAST")
-			snapshot.attachments[attachmentId]?.data?.modifiers?.get("inaccuracy")?.getValue() as? Map<String, Modifier>
+			com.tacz.legacy.common.resource.TACZGunPropertyResolver
+				.attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+				?.modifiers?.get("inaccuracy")?.getValue() as? Map<String, Modifier>
 		}
 	}
 
 	private fun collectRecoilModifiers(
 		snapshot: com.tacz.legacy.common.resource.TACZRuntimeSnapshot,
 		attachmentIds: List<ResourceLocation>,
+		exclusiveMap: Map<ResourceLocation, com.tacz.legacy.common.resource.TACZAttachmentDataDefinition> = emptyMap(),
 	): List<TACZRecoilModifierValue> {
 		return attachmentIds.mapNotNull { attachmentId ->
-			snapshot.attachments[attachmentId]?.data?.modifiers?.get("recoil")?.getValue() as? TACZRecoilModifierValue
+			com.tacz.legacy.common.resource.TACZGunPropertyResolver
+				.attachmentDataFor(snapshot, attachmentId, exclusiveMap)
+				?.modifiers?.get("recoil")?.getValue() as? TACZRecoilModifierValue
 		}
 	}
 

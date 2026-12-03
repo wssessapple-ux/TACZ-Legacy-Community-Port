@@ -65,8 +65,8 @@ internal object LegacyClientGunAnimationDriver {
 
     internal fun determineMeleeInput(stack: ItemStack): String? {
         val iGun = stack.item as? IGun ?: return null
-        val muzzleMelee = GunDataAccessor.getAttachmentMeleeData(iGun.getAttachmentId(stack, AttachmentType.MUZZLE)) != null
-        val stockMelee = GunDataAccessor.getAttachmentMeleeData(iGun.getAttachmentId(stack, AttachmentType.STOCK)) != null
+        val muzzleMelee = GunDataAccessor.getAttachmentMeleeData(stack, iGun.getAttachmentId(stack, AttachmentType.MUZZLE)) != null
+        val stockMelee = GunDataAccessor.getAttachmentMeleeData(stack, iGun.getAttachmentId(stack, AttachmentType.STOCK)) != null
         val defaultAnimationType = GunDataAccessor.getGunData(iGun.getGunId(stack))?.meleeData?.defaultMeleeData?.animationType
         return resolveMeleeAnimationInput(muzzleMelee, stockMelee, defaultAnimationType)
     }

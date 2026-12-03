@@ -52,7 +52,7 @@ internal object LivingEntitySpeedModifier {
 
         // ① weight_modifier：枪基础重量 + 配件 modifier → eval → -weight × weightSpeedMultiplier → MULTIPLY_BASE
         val baseWeight = snapshot.guns[gunId]?.data?.weight?.toDouble() ?: 0.0
-        val weightMods = TACZGunPropertyResolver.collectNumericModifiers(snapshot, attachIds, "weight_modifier")
+        val weightMods = TACZGunPropertyResolver.collectGunNumericModifiers(mainHand, iGun, "weight_modifier")
         val totalWeight = TACZAttachmentModifierRegistry.evalNumeric(weightMods, baseWeight)
         val weightAmount = -totalWeight * LegacyConfigManager.server.weightSpeedMultiplier
         if (weightAmount != 0.0) {
@@ -71,8 +71,10 @@ internal object LivingEntitySpeedModifier {
         var dBase = 0f
         var dAim = 0f
         var dReload = 0f
+        val exclusiveMap = snapshot.guns[gunId]?.data?.exclusiveAttachments ?: emptyMap()
         for (id in attachIds) {
-            val ms = snapshot.attachments[id]?.data?.modifiers
+            val ms = TACZGunPropertyResolver.attachmentDataFor(snapshot, id, exclusiveMap)
+                ?.modifiers
                 ?.get("movement_speed")
                 ?.getValue() as? TACZMovementSpeedModifierValue
                 ?: continue
