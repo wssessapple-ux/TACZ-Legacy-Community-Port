@@ -12,12 +12,12 @@ import net.minecraft.client.renderer.RenderHelper
 import net.minecraft.inventory.Container
 import net.minecraft.inventory.IInventory
 import net.minecraft.item.ItemStack
-import net.minecraft.util.ResourceLocation
 
 /**
  * 弹药库界面（上游 AmmoStorageScreen 的 1.12.2 等价）。
  *
- * 用原版 generic_54 纹理拼接：顶 17px + 状态带 26px（1px 拉伸）+ 3 行槽 + 底 96px。
+ * 背景不再切原版 generic_54 纹理：面板与全部槽格由程序按同一套布局常量绘制，
+ * 槽位 / 虚拟条目 / 点击命中 / 悬停高亮全部从 (列,行) 公式派生，从根上消除背景格子与槽位错位。
  * 容量满度条三段色 + 条目右下角缩写数量标签 + 虚拟条目点击（shift=快搬/右=半取/左=整取）。
  */
 internal class AmmoStorageGuiScreen(
@@ -30,48 +30,81 @@ internal class AmmoStorageGuiScreen(
 
     init {
         xSize = 176
-        ySize = 114 + AmmoStorageContainer.STORAGE_ROWS * 18 + AmmoStorageContainer.STATUS_HEIGHT
+        // 高度按最底的快捷栏槽框 + 下边距推算；库存与背包之间保留原有间距。
+        ySize = HOTBAR_Y + CELL + 1 + BOTTOM_PADDING
     }
 
     override fun drawGuiContainerBackgroundLayer(partialTicks: Float, mouseX: Int, mouseY: Int) {
-        GlStateManager.color(1f, 1f, 1f, 1f)
-        mc.textureManager.bindTexture(CONTAINER_LOCATION)
-        val storageHeight = AmmoStorageContainer.STORAGE_ROWS * 18 + 17 + AmmoStorageContainer.STATUS_HEIGHT
-        // 顶部 17px
-        drawTexturedModalRect(guiLeft, guiTop, 0, 0, xSize, 17)
-        // 状态带 26px：用 1px 高（v=7）纵向拉伸
-        for (i in 0 until AmmoStorageContainer.STATUS_HEIGHT) {
-            drawTexturedModalRect(guiLeft, guiTop + 17 + i, 0, 7, xSize, 1)
+        // 整幅面板底
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, PANEL)
+        // 标题条
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + TITLE_HEIGHT, TITLE_BAR)
+        // 状态带
+        drawRect(
+            guiLeft, guiTop + TITLE_HEIGHT,
+            guiLeft + xSize, guiTop + TITLE_HEIGHT + STATUS_HEIGHT,
+            STATUS_BAR,
+        )
+
+        // 库存 27 格（虚拟条目）
+        for (row in 0 until STORAGE_ROWS) {
+            for (col in 0 until STORAGE_COLUMNS) {
+                drawSlotCell(COL_X + col * SLOT_PITCH, STORAGE_Y + row * SLOT_PITCH)
+            }
         }
-        // 3 行槽
-        drawTexturedModalRect(guiLeft, guiTop + 17 + AmmoStorageContainer.STATUS_HEIGHT, 0, 17, xSize, AmmoStorageContainer.STORAGE_ROWS * 18)
-        // 底部 96px
-        drawTexturedModalRect(guiLeft, guiTop + storageHeight, 0, 126, xSize, 96)
+        // 玩家背包 27 格
+        for (row in 0 until 3) {
+            for (col in 0 until 9) {
+                drawSlotCell(COL_X + col * SLOT_PITCH, INVENTORY_Y + row * SLOT_PITCH)
+            }
+        }
+        // 快捷栏 9 格
+        for (col in 0 until 9) {
+            drawSlotCell(COL_X + col * SLOT_PITCH, HOTBAR_Y)
+        }
+
+        // 外边框：左上亮，右下暗
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 1, BORDER_LIGHT)
+        drawRect(guiLeft, guiTop, guiLeft + 1, guiTop + ySize, BORDER_LIGHT)
+        drawRect(guiLeft, guiTop + ySize - 1, guiLeft + xSize, guiTop + ySize, BORDER_DARK)
+        drawRect(guiLeft + xSize - 1, guiTop, guiLeft + xSize, guiTop + ySize, BORDER_DARK)
+
         renderCapacity()
+
         // 条目渲染
         val entries = menu.getEntries()
         RenderHelper.enableGUIStandardItemLighting()
         for (i in entries.indices) {
             val entry = entries[i]
-            val x = guiLeft + AmmoStorageContainer.INVENTORY_X + i % AmmoStorageContainer.STORAGE_COLUMNS * 18
-            val y = guiTop + AmmoStorageContainer.STORAGE_Y + i / AmmoStorageContainer.STORAGE_COLUMNS * 18
+            val x = guiLeft + COL_X + i % STORAGE_COLUMNS * SLOT_PITCH
+            val y = guiTop + STORAGE_Y + i / STORAGE_COLUMNS * SLOT_PITCH
             itemRender.renderItemAndEffectIntoGUI(entry.sample, x, y)
             renderSizeLabel(x, y, formatCount(entry.count))
         }
         RenderHelper.disableStandardItemLighting()
+
         // 悬停高亮
         val hovered = getVirtualCell(mouseX, mouseY)
         if (hovered >= 0) {
-            val x = guiLeft + AmmoStorageContainer.INVENTORY_X + hovered % AmmoStorageContainer.STORAGE_COLUMNS * 18
-            val y = guiTop + AmmoStorageContainer.STORAGE_Y + hovered / AmmoStorageContainer.STORAGE_COLUMNS * 18
+            val x = guiLeft + COL_X + hovered % STORAGE_COLUMNS * SLOT_PITCH
+            val y = guiTop + STORAGE_Y + hovered / STORAGE_COLUMNS * SLOT_PITCH
             GlStateManager.disableLighting()
             GlStateManager.disableDepth()
             GlStateManager.colorMask(true, true, true, false)
-            drawGradientRect(x, y, x + 16, y + 16, -0x807F80, -0x807F80)
+            drawGradientRect(x, y, x + CELL, y + CELL, -0x807F80, -0x807F80)
             GlStateManager.colorMask(true, true, true, true)
             GlStateManager.enableLighting()
             GlStateManager.enableDepth()
         }
+    }
+
+    /** 画一个 18×18 槽格外框 + 16×16 内底；(x,y) 为内框左上。 */
+    private fun drawSlotCell(x: Int, y: Int) {
+        Gui.drawRect(x - 1, y - 1, x + CELL + 1, y, BORDER_LIGHT)
+        Gui.drawRect(x - 1, y, x, y + CELL, BORDER_LIGHT)
+        Gui.drawRect(x + CELL, y, x + CELL + 1, y + CELL, BORDER_DARK)
+        Gui.drawRect(x - 1, y + CELL, x + CELL + 1, y + CELL + 1, BORDER_DARK)
+        Gui.drawRect(x, y, x + CELL, y + CELL, CELL_FILL)
     }
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
@@ -82,7 +115,7 @@ internal class AmmoStorageGuiScreen(
 
     private fun renderAmmoTooltip(mouseX: Int, mouseY: Int) {
         // 状态带 tooltip
-        if (isPointInRegion(8, 17, 160, 21, mouseX, mouseY)) {
+        if (isPointInRegion(COL_X, TITLE_HEIGHT, xSize - 16, STATUS_HEIGHT - 5, mouseX, mouseY)) {
             drawHoveringText(
                 listOf(
                     I18n.format("gui.tacz.ammo_storage.capacity_detail", menu.getUsedStacks(), menu.getCapacityStacks()),
@@ -143,10 +176,10 @@ internal class AmmoStorageGuiScreen(
     }
 
     private fun getVirtualCell(mouseX: Int, mouseY: Int): Int {
-        for (cell in 0 until AmmoStorageContainer.STORAGE_SLOT_COUNT) {
-            val x = AmmoStorageContainer.INVENTORY_X + cell % AmmoStorageContainer.STORAGE_COLUMNS * 18
-            val y = AmmoStorageContainer.STORAGE_Y + cell / AmmoStorageContainer.STORAGE_COLUMNS * 18
-            if (isPointInRegion(x, y, 16, 16, mouseX, mouseY)) {
+        for (cell in 0 until STORAGE_SLOT_COUNT) {
+            val x = COL_X + cell % STORAGE_COLUMNS * SLOT_PITCH
+            val y = STORAGE_Y + cell / STORAGE_COLUMNS * SLOT_PITCH
+            if (isPointInRegion(x, y, CELL, CELL, mouseX, mouseY)) {
                 return cell
             }
         }
@@ -156,18 +189,18 @@ internal class AmmoStorageGuiScreen(
     private fun renderCapacity() {
         val font = fontRenderer
         val capacity = I18n.format("gui.tacz.ammo_storage.capacity", menu.getUsedStacks(), menu.getCapacityStacks())
-        val types = I18n.format("gui.tacz.ammo_storage.types", menu.getEntries().size, AmmoStorageContainer.STORAGE_SLOT_COUNT)
+        val types = I18n.format("gui.tacz.ammo_storage.types", menu.getEntries().size, STORAGE_SLOT_COUNT)
         font.drawStringWithShadow(
             capacity,
-            (guiLeft + 8).toFloat(), (guiTop + 18).toFloat(), 0x404040,
+            (guiLeft + 8).toFloat(), (guiTop + TITLE_HEIGHT + 1).toFloat(), TEXT_NORMAL,
         )
-        val typesColor = if (menu.getEntries().size == AmmoStorageContainer.STORAGE_SLOT_COUNT) 0xAA3030 else 0x404040
+        val typesColor = if (menu.getEntries().size == STORAGE_SLOT_COUNT) TEXT_FULL else TEXT_NORMAL
         font.drawStringWithShadow(
             types,
-            (guiLeft + xSize - 8 - font.getStringWidth(types)).toFloat(), (guiTop + 18).toFloat(), typesColor,
+            (guiLeft + xSize - 8 - font.getStringWidth(types)).toFloat(), (guiTop + TITLE_HEIGHT + 1).toFloat(), typesColor,
         )
         val x = guiLeft + 8
-        val y = guiTop + 31
+        val y = guiTop + TITLE_HEIGHT + 14
         val fullness = if (menu.getCapacityStacks() <= 0) 0.0
         else minOf(1.0, menu.getUsedStacks().toDouble() / menu.getCapacityStacks())
         val color = when {
@@ -211,7 +244,30 @@ internal class AmmoStorageGuiScreen(
 
     private fun draggedStack(): ItemStack = menu.getCarriedStack()
 
-    companion object {
-        private val CONTAINER_LOCATION = ResourceLocation("textures/gui/container/generic_54.png")
+    private companion object {
+        // 复用容器布局常量，避免界面与槽位各算一套。
+        private val TITLE_HEIGHT = AmmoStorageContainer.TITLE_HEIGHT
+        private val STATUS_HEIGHT = AmmoStorageContainer.STATUS_HEIGHT
+        private val STORAGE_ROWS = AmmoStorageContainer.STORAGE_ROWS
+        private val STORAGE_COLUMNS = AmmoStorageContainer.STORAGE_COLUMNS
+        private val STORAGE_SLOT_COUNT = AmmoStorageContainer.STORAGE_SLOT_COUNT
+        private val COL_X = AmmoStorageContainer.COL_X
+        private val SLOT_PITCH = AmmoStorageContainer.SLOT_PITCH
+        private val CELL = AmmoStorageContainer.CELL
+        private val STORAGE_Y = AmmoStorageContainer.STORAGE_Y
+        private val INVENTORY_Y = AmmoStorageContainer.INVENTORY_Y
+        private val HOTBAR_Y = AmmoStorageContainer.HOTBAR_Y
+
+        /** 底部留白：快捷栏底框到面板底边。 */
+        private const val BOTTOM_PADDING = 8
+
+        private const val PANEL = 0xC01E1E1E.toInt()
+        private const val TITLE_BAR = 0xFF262A31.toInt()
+        private const val STATUS_BAR = 0xFF202329.toInt()
+        private const val CELL_FILL = 0xFF2A2D33.toInt()
+        private const val BORDER_LIGHT = 0xFF454B57.toInt()
+        private const val BORDER_DARK = 0xFF0E1013.toInt()
+        private const val TEXT_NORMAL = 0xFFB0B4BC.toInt()
+        private const val TEXT_FULL = 0xFFC45A48.toInt()
     }
 }

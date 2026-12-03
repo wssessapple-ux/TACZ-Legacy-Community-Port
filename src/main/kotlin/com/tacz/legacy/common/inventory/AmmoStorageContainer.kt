@@ -32,11 +32,11 @@ internal class AmmoStorageContainer(
         // 只有真实玩家槽位属于此菜单；分类器够不着批量库存。
         for (row in 0 until 3) {
             for (col in 0 until 9) {
-                addSlotToContainer(Slot(playerInventory, col + row * 9 + 9, INVENTORY_X + col * 18, INVENTORY_Y + row * 18))
+                addSlotToContainer(Slot(playerInventory, col + row * 9 + 9, COL_X + col * SLOT_PITCH, INVENTORY_Y + row * SLOT_PITCH))
             }
         }
         for (col in 0 until 9) {
-            addSlotToContainer(Slot(playerInventory, col, INVENTORY_X + col * 18, HOTBAR_Y))
+            addSlotToContainer(Slot(playerInventory, col, COL_X + col * SLOT_PITCH, HOTBAR_Y))
         }
     }
 
@@ -181,9 +181,18 @@ internal class AmmoStorageContainer(
         const val STORAGE_ROWS = 3
         const val STORAGE_COLUMNS = 9
         const val STORAGE_SLOT_COUNT = STORAGE_ROWS * STORAGE_COLUMNS
+
+        /** 标题栏高 / 状态带高。 */
+        const val TITLE_HEIGHT = 17
         const val STATUS_HEIGHT = 26
-        const val STORAGE_Y = 18 + STATUS_HEIGHT
-        const val INVENTORY_X = 8
+
+        /** 槽格布局：列起点、格距、内框边长（外框 18×18，内框 16×16）。 */
+        const val COL_X = 8
+        const val SLOT_PITCH = 18
+        const val CELL = 16
+
+        /** 库存虚拟条目内框顶；背包 / 快捷栏真实槽位内框顶。 */
+        const val STORAGE_Y = TITLE_HEIGHT + STATUS_HEIGHT + 1
         const val INVENTORY_Y = 85 + STATUS_HEIGHT
         const val HOTBAR_Y = 143 + STATUS_HEIGHT
     }
