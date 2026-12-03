@@ -49,18 +49,18 @@ internal class AmmoStorageGuiScreen(
         // 库存 27 格（虚拟条目）
         for (row in 0 until STORAGE_ROWS) {
             for (col in 0 until STORAGE_COLUMNS) {
-                drawSlotCell(COL_X + col * SLOT_PITCH, STORAGE_Y + row * SLOT_PITCH)
+                drawSlotCell(guiLeft + COL_X + col * SLOT_PITCH, guiTop + STORAGE_Y + row * SLOT_PITCH)
             }
         }
         // 玩家背包 27 格
         for (row in 0 until 3) {
             for (col in 0 until 9) {
-                drawSlotCell(COL_X + col * SLOT_PITCH, INVENTORY_Y + row * SLOT_PITCH)
+                drawSlotCell(guiLeft + COL_X + col * SLOT_PITCH, guiTop + INVENTORY_Y + row * SLOT_PITCH)
             }
         }
         // 快捷栏 9 格
         for (col in 0 until 9) {
-            drawSlotCell(COL_X + col * SLOT_PITCH, HOTBAR_Y)
+            drawSlotCell(guiLeft + COL_X + col * SLOT_PITCH, guiTop + HOTBAR_Y)
         }
 
         // 外边框：左上亮，右下暗
