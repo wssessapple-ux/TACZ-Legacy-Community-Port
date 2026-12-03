@@ -87,6 +87,7 @@ internal object LegacyItems {
     internal val AMMO_STORAGE_DIAMOND: LegacyAmmoStorageBlockItem = createAmmoStorageItem(LegacyBlocks.AMMO_STORAGE_DIAMOND)
     internal val GUN_PEGBOARD: LegacyGunPegboardItem = createPegboardItem(LegacyBlocks.GUN_PEGBOARD)
     internal val GLOW_GUN_PEGBOARD: LegacyGunPegboardItem = createPegboardItem(LegacyBlocks.GLOW_GUN_PEGBOARD)
+    internal val GUN_DISPLAY_CASE: LegacyBlockItem = createBlockItem(LegacyBlocks.GUN_DISPLAY_CASE)
 
     internal val allItems: List<Item> = listOf(
         MODERN_KINETIC_GUN,
@@ -114,6 +115,7 @@ internal object LegacyItems {
         AMMO_STORAGE_DIAMOND,
         GUN_PEGBOARD,
         GLOW_GUN_PEGBOARD,
+        GUN_DISPLAY_CASE,
     )
 
     internal fun registerAll(registry: IForgeRegistry<Item>): Unit {

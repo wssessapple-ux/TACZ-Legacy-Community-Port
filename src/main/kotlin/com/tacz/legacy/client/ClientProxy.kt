@@ -83,6 +83,8 @@ internal class ClientProxy : CommonProxy() {
         MinecraftForge.EVENT_BUS.register(TACZClientAudioHooks)
         MinecraftForge.EVENT_BUS.register(LegacyClientHitMarkHandler)
         MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.event.LegacyGunPegboardHighlightHandler)
+        MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.event.LegacyGunDisplayCaseHighlightHandler)
+        MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.event.LegacyDisplayCaseLockHint)
         MinecraftForge.EVENT_BUS.register(LegacyClientInputEventHandler)
         MinecraftForge.EVENT_BUS.register(LegacyClientOverlayEventHandler)
         MinecraftForge.EVENT_BUS.register(FocusedSmokeClientHooks)
@@ -130,6 +132,10 @@ internal class ClientProxy : CommonProxy() {
         net.minecraftforge.client.model.ModelLoaderRegistry.registerLoader(
             com.tacz.legacy.client.renderer.model.LegacyPegboardDyeModel.Loader(),
         )
+        // 展示柜拼接连接组合模型（16 组合边框/玻璃矩阵按 unlisted 连接属性动态烘焙）。
+        net.minecraftforge.client.model.ModelLoaderRegistry.registerLoader(
+            com.tacz.legacy.client.renderer.model.LegacyDisplayCaseConnection.Loader(),
+        )
     }
 
     override fun init(): Unit {
@@ -166,6 +172,11 @@ internal class ClientProxy : CommonProxy() {
         ClientRegistry.bindTileEntitySpecialRenderer(
             com.tacz.legacy.common.block.entity.GunPegboardTileEntity::class.java,
             com.tacz.legacy.client.renderer.block.GunPegboardTileEntityRenderer(),
+        )
+        // 展示柜 TESR（逐槽摆枪，恒满亮度渲染）。
+        ClientRegistry.bindTileEntitySpecialRenderer(
+            com.tacz.legacy.common.block.entity.GunDisplayCaseTileEntity::class.java,
+            com.tacz.legacy.client.renderer.block.GunDisplayCaseTileEntityRenderer(),
         )
         // S6 F17：挂板染色 tint（dyed 模型 faces tintindex:0 按 unlisted COLOR 上色；未染色返回白色恒等乘）。
         Minecraft.getMinecraft().blockColors.registerBlockColorHandler(

@@ -1,7 +1,10 @@
 package com.tacz.legacy.common.event
 
+import com.tacz.legacy.common.block.LegacyGunDisplayCaseBlock
+import com.tacz.legacy.common.block.LegacyGunDisplayCaseSlotHelper
 import com.tacz.legacy.common.block.LegacyGunPegboardBlock
 import com.tacz.legacy.common.block.LegacyGunPegboardSlotHelper
+import com.tacz.legacy.common.block.entity.GunDisplayCaseTileEntity
 import com.tacz.legacy.common.block.entity.GunPegboardTileEntity
 import com.tacz.legacy.common.foundation.TaczDebugState
 import net.minecraft.block.state.IBlockState
@@ -70,10 +73,39 @@ internal object LegacyGunDisplayInteractionHandler {
     private fun retrieveFromHit(world: World, pos: BlockPos, player: EntityPlayer, hitVec: Vec3d): Boolean {
         val state = world.getBlockState(pos)
         return when (state.block) {
+            is LegacyGunDisplayCaseBlock -> retrieveDisplayCase(world, pos, state, player, hitVec)
             is LegacyGunPegboardBlock -> retrievePegboard(world, pos, state, player, hitVec)
-            // 展示柜分支后置：随 GunDisplayCase 移植再接。
             else -> false
         }
+    }
+
+    private fun retrieveDisplayCase(
+        world: World,
+        pos: BlockPos,
+        state: IBlockState,
+        player: EntityPlayer,
+        hitVec: Vec3d,
+    ): Boolean {
+        if (state.getValue(LegacyGunDisplayCaseBlock.LOCKED)) {
+            return false
+        }
+        val slot = LegacyGunDisplayCaseSlotHelper.getSlot(state, pos, hitVec)
+        if (slot < 0) {
+            return false
+        }
+        val tile = world.getTileEntity(pos) as? GunDisplayCaseTileEntity ?: return false
+        if (tile.getItem(slot).isEmpty) {
+            return false
+        }
+        if (world.isRemote) {
+            return true
+        }
+        val shouldDrop = !player.capabilities.isCreativeMode || player.isSneaking
+        val changed = if (shouldDrop) tile.dropItem(slot) else tile.removeItem(slot)
+        if (changed) {
+            world.playSound(null as EntityPlayer?, pos, SoundEvents.ENTITY_ITEMFRAME_REMOVE_ITEM, SoundCategory.BLOCKS, 1.0f, 1.0f)
+        }
+        return true
     }
 
     private fun retrievePegboard(

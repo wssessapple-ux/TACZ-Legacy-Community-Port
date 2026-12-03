@@ -68,6 +68,8 @@ internal object LegacyBlocks {
     // 挂板（普通+发光；发光只影响模型资源选择）。
     internal val GUN_PEGBOARD: LegacyGunPegboardBlock = LegacyGunPegboardBlock("gun_pegboard", glowing = false)
     internal val GLOW_GUN_PEGBOARD: LegacyGunPegboardBlock = LegacyGunPegboardBlock("glow_gun_pegboard", glowing = true)
+    // 展示柜（4x4 玻璃柜，默认锁定，可拼接）。
+    internal val GUN_DISPLAY_CASE: LegacyGunDisplayCaseBlock = LegacyGunDisplayCaseBlock("gun_display_case")
 
     internal val allBlocks: List<BlockContainer> = listOf(
         GUN_SMITH_TABLE,
@@ -82,6 +84,7 @@ internal object LegacyBlocks {
         AMMO_STORAGE_DIAMOND,
         GUN_PEGBOARD,
         GLOW_GUN_PEGBOARD,
+        GUN_DISPLAY_CASE,
     )
 
     internal fun registerAll(registry: IForgeRegistry<net.minecraft.block.Block>): Unit {

@@ -30,6 +30,7 @@ internal object LegacyBlockEntities {
         GameRegistry.registerTileEntity(ChunkLoaderTileEntity::class.java, ResourceLocation(TACZLegacy.MOD_ID, "chunk_loader"))
         GameRegistry.registerTileEntity(AmmoStorageTileEntity::class.java, ResourceLocation(TACZLegacy.MOD_ID, "ammo_storage"))
         GameRegistry.registerTileEntity(GunPegboardTileEntity::class.java, ResourceLocation(TACZLegacy.MOD_ID, "gun_pegboard"))
+        GameRegistry.registerTileEntity(GunDisplayCaseTileEntity::class.java, ResourceLocation(TACZLegacy.MOD_ID, "gun_display_case"))
         registered = true
     }
 }
