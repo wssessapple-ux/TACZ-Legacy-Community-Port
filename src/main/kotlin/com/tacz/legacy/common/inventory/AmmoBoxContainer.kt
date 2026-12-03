@@ -164,12 +164,12 @@ internal class AmmoBoxContainer(
         // 玩家主背包 27 格
         for (row in 0 until 3) {
             for (col in 0 until 9) {
-                addSlotToContainer(Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18))
+                addSlotToContainer(Slot(playerInventory, col + row * 9 + 9, INVENTORY_X + col * SLOT_PITCH, INVENTORY_Y + row * SLOT_PITCH))
             }
         }
         // 玩家快捷栏 9 格
         for (col in 0 until 9) {
-            addSlotToContainer(Slot(playerInventory, col, 8 + col * 18, 142))
+            addSlotToContainer(Slot(playerInventory, col, INVENTORY_X + col * SLOT_PITCH, HOTBAR_Y))
         }
     }
 
@@ -339,8 +339,15 @@ internal class AmmoBoxContainer(
         return stack
     }
 
-    private companion object {
-        private const val AMMO_SLOT_X: Int = 26
-        private const val AMMO_SLOT_Y: Int = 34
+    internal companion object {
+        /** 弹药槽内框左上。 */
+        const val AMMO_SLOT_X: Int = 26
+        const val AMMO_SLOT_Y: Int = 34
+        /** 背包 / 快捷栏布局：列起点、格距、内框边长。 */
+        const val INVENTORY_X: Int = 8
+        const val INVENTORY_Y: Int = 84
+        const val HOTBAR_Y: Int = 142
+        const val SLOT_PITCH: Int = 18
+        const val CELL: Int = 16
     }
 }
