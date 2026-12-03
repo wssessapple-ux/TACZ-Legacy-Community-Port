@@ -33,6 +33,7 @@ internal open class CommonProxy {
         MinecraftForge.EVENT_BUS.register(SoundRegisterer)
         MinecraftForge.EVENT_BUS.register(LegacyMissingMappingHandler)
         MinecraftForge.EVENT_BUS.register(PreventGunLeftClickHandler)
+        MinecraftForge.EVENT_BUS.register(com.tacz.legacy.common.event.LegacyGunDisplayInteractionHandler)
         MinecraftForge.EVENT_BUS.register(FpvPilotGuardHandler)
         MinecraftForge.EVENT_BUS.register(ShooterTickHandler)
         MinecraftForge.EVENT_BUS.register(FocusedSmokeRuntime)
@@ -59,6 +60,8 @@ internal open class CommonProxy {
     internal open fun init(): Unit {
         // 弹药库升级配方（保留 BlockEntityTag）：铁→金、金→钻。
         com.tacz.legacy.common.item.LegacyAmmoStorageUpgradeRecipe.registerAll()
+        // 挂板染色配方（无形合成，挂板 + 染料）。
+        com.tacz.legacy.common.item.LegacyGunPegboardDyeRecipe.registerAll()
     }
 
     internal open fun postInit(): Unit = Unit

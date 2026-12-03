@@ -47,8 +47,23 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
     private val POSITIONING_BUFFER: FloatBuffer = BufferUtils.createFloatBuffer(16)
     private val fallbackModelCache = LinkedHashMap<ResourceLocation, BedrockModel>()
 
+    // Only the exact stack submitted by a dedicated mount gets a 3D FIXED pass.
+    private data class MountRender(val stack: ItemStack, val scale: Float)
+    private val mountedStack = ThreadLocal<MountRender>()
+
     /** Baked static meshes for fallback bedrock models; null means bake failed (curved cube / empty). */
     private val bakedMeshCache = LinkedHashMap<ResourceLocation, Mesh?>()
+
+    /** 挂板/展示框等世界挂载场景入口：以 FIXED 上下文渲染指定栈，附带挂载缩放。 */
+    internal fun renderMountedItem(stack: ItemStack, scale: Float = 1f) {
+        val previous = mountedStack.get()
+        mountedStack.set(MountRender(stack, scale))
+        try {
+            Minecraft.getMinecraft().renderItem.renderItem(stack, ItemCameraTransforms.TransformType.FIXED)
+        } finally {
+            if (previous == null) mountedStack.remove() else mountedStack.set(previous)
+        }
+    }
 
     override fun renderByItem(stack: ItemStack) {
         renderByItem(stack, 1.0f)
@@ -93,7 +108,14 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
 
         // Item presentation contexts → flat slot texture
         if (TACZPerspectiveAwareBakedModel.isItemPresentationContext(transformType)) {
-            renderSlotTexture(display)
+            val mounted = mountedStack.get()?.takeIf {
+                transformType == ItemCameraTransforms.TransformType.FIXED && it.stack === stack
+            }
+            if (mounted != null) {
+                renderGunModel(stack, display, displayInstance, mounted.scale)
+            } else {
+                renderSlotTexture(display)
+            }
             return
         }
 
@@ -127,7 +149,7 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
         GlStateManager.popMatrix()
     }
 
-    private fun renderGunModel(stack: ItemStack, display: GunDisplay, displayInstance: GunDisplayInstance?) {
+    private fun renderGunModel(stack: ItemStack, display: GunDisplay, displayInstance: GunDisplayInstance?, mountScale: Float? = null) {
         val textureLocation: ResourceLocation = displayInstance?.modelTexture ?: display.modelTexture ?: return
         val registeredTexture: ResourceLocation = TACZClientAssetManager.getTextureLocation(textureLocation) ?: return
         val transformType = TACZPerspectiveAwareBakedModel.getCurrentTransformType()
@@ -155,6 +177,13 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
         Minecraft.getMinecraft().textureManager.bindTexture(registeredTexture)
 
         GlStateManager.pushMatrix()
+        if (mountScale != null) {
+            // Bedrock guns point along Z. Align them with the mount plane before its configured roll.
+            GlStateManager.translate(0.5f, 0.5f, 0.5f)
+            GlStateManager.rotate(-90f, 0f, 1f, 0f)
+            GlStateManager.scale(mountScale, mountScale, mountScale)
+            GlStateManager.translate(-0.5f, -0.5f, -0.5f)
+        }
         GlStateManager.translate(0.5f, 2.0f, 0.5f)
         GlStateManager.scale(-1f, -1f, 1f)
 

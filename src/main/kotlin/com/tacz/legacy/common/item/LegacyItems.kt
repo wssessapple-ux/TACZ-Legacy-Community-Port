@@ -10,6 +10,7 @@ import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.api.item.gun.GunItemManager
 import com.tacz.legacy.common.block.LegacyBlocks
+import com.tacz.legacy.common.block.LegacyGunPegboardBlock
 import com.tacz.legacy.common.block.entity.GunSmithTableTileEntity
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.EntityFpvDrone
@@ -84,6 +85,8 @@ internal object LegacyItems {
     internal val AMMO_STORAGE: LegacyAmmoStorageBlockItem = createAmmoStorageItem(LegacyBlocks.AMMO_STORAGE)
     internal val AMMO_STORAGE_GOLD: LegacyAmmoStorageBlockItem = createAmmoStorageItem(LegacyBlocks.AMMO_STORAGE_GOLD)
     internal val AMMO_STORAGE_DIAMOND: LegacyAmmoStorageBlockItem = createAmmoStorageItem(LegacyBlocks.AMMO_STORAGE_DIAMOND)
+    internal val GUN_PEGBOARD: LegacyGunPegboardItem = createPegboardItem(LegacyBlocks.GUN_PEGBOARD)
+    internal val GLOW_GUN_PEGBOARD: LegacyGunPegboardItem = createPegboardItem(LegacyBlocks.GLOW_GUN_PEGBOARD)
 
     internal val allItems: List<Item> = listOf(
         MODERN_KINETIC_GUN,
@@ -109,6 +112,8 @@ internal object LegacyItems {
         AMMO_STORAGE,
         AMMO_STORAGE_GOLD,
         AMMO_STORAGE_DIAMOND,
+        GUN_PEGBOARD,
+        GLOW_GUN_PEGBOARD,
     )
 
     internal fun registerAll(registry: IForgeRegistry<Item>): Unit {
@@ -129,6 +134,13 @@ internal object LegacyItems {
 
     private fun createAmmoStorageItem(block: net.minecraft.block.Block): LegacyAmmoStorageBlockItem =
         LegacyAmmoStorageBlockItem(block).apply {
+            registryName = requireNotNull(block.registryName)
+            setTranslationKey("${TACZLegacy.MOD_ID}.${requireNotNull(block.registryName).path}")
+            setCreativeTab(LegacyCreativeTabs.DECORATION)
+        }
+
+    private fun createPegboardItem(block: LegacyGunPegboardBlock): LegacyGunPegboardItem =
+        LegacyGunPegboardItem(block).apply {
             registryName = requireNotNull(block.registryName)
             setTranslationKey("${TACZLegacy.MOD_ID}.${requireNotNull(block.registryName).path}")
             setCreativeTab(LegacyCreativeTabs.DECORATION)

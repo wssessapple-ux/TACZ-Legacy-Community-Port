@@ -82,6 +82,7 @@ internal class ClientProxy : CommonProxy() {
         MinecraftForge.EVENT_BUS.register(ClientConfigEventHandler)
         MinecraftForge.EVENT_BUS.register(TACZClientAudioHooks)
         MinecraftForge.EVENT_BUS.register(LegacyClientHitMarkHandler)
+        MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.event.LegacyGunPegboardHighlightHandler)
         MinecraftForge.EVENT_BUS.register(LegacyClientInputEventHandler)
         MinecraftForge.EVENT_BUS.register(LegacyClientOverlayEventHandler)
         MinecraftForge.EVENT_BUS.register(FocusedSmokeClientHooks)
@@ -125,6 +126,10 @@ internal class ClientProxy : CommonProxy() {
             EntityGunMob::class.java,
             IRenderFactory { manager -> RenderGunMob(manager) },
         )
+        // S6 F17：挂板染色模型（正常/dyed 双模型按 unlisted COLOR 切换）。
+        net.minecraftforge.client.model.ModelLoaderRegistry.registerLoader(
+            com.tacz.legacy.client.renderer.model.LegacyPegboardDyeModel.Loader(),
+        )
     }
 
     override fun init(): Unit {
@@ -157,6 +162,24 @@ internal class ClientProxy : CommonProxy() {
         // World-space TESR for statue / target bedrock models
         ClientRegistry.bindTileEntitySpecialRenderer(StatueTileEntity::class.java, StatueTileEntityRenderer())
         ClientRegistry.bindTileEntitySpecialRenderer(TargetTileEntity::class.java, TargetTileEntityRenderer())
+        // S5.3：挂板 TESR（逐槽摆枪 + 手持放置预览）。
+        ClientRegistry.bindTileEntitySpecialRenderer(
+            com.tacz.legacy.common.block.entity.GunPegboardTileEntity::class.java,
+            com.tacz.legacy.client.renderer.block.GunPegboardTileEntityRenderer(),
+        )
+        // S6 F17：挂板染色 tint（dyed 模型 faces tintindex:0 按 unlisted COLOR 上色；未染色返回白色恒等乘）。
+        Minecraft.getMinecraft().blockColors.registerBlockColorHandler(
+            { state, _, _, tintIndex ->
+                if (tintIndex != 0) {
+                    return@registerBlockColorHandler -1
+                }
+                val extended = state as? net.minecraftforge.common.property.IExtendedBlockState
+                val color = extended?.getValue(com.tacz.legacy.common.block.LegacyGunPegboardBlock.PEGBOARD_COLOR) ?: -1
+                if (color >= 0) color else 0xFFFFFF
+            },
+            com.tacz.legacy.common.block.LegacyBlocks.GUN_PEGBOARD,
+            com.tacz.legacy.common.block.LegacyBlocks.GLOW_GUN_PEGBOARD,
+        )
 
         // Load client-side assets (models, textures) from the already-loaded gun pack snapshot
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()

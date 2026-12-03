@@ -108,6 +108,8 @@ internal data class ServerConfigValues(
     var enableCrawl: Boolean = true,
     var chunkLoaderLimitPerPlayer: Int = 3,
     var bossKillEntities: List<String> = emptyList(),
+    var gunPegboardWhitelistItems: List<String> = emptyList(),
+    var gunPegboardBlacklistItems: List<String> = emptyList(),
     var multiKillWindowSecond: Double = 5.0,
     var eliteMaxHealth: Int = 56,
     var eliteDamageReduction: Double = 0.65,
@@ -454,6 +456,14 @@ internal object LegacyConfigManager {
                 "BossKillEntities", "misc", emptyArray(),
                 "Entities treated as bosses / elites for the kill feed boss category. Format: modid:entity"
             ).toList()
+            server.gunPegboardWhitelistItems = cfg.getStringList(
+                "GunPegboardWhitelistItems", "misc", emptyArray(),
+                "Items allowed on pegboards; empty means allow all."
+            ).toList()
+            server.gunPegboardBlacklistItems = cfg.getStringList(
+                "GunPegboardBlacklistItems", "misc", emptyArray(),
+                "Items never allowed on pegboards."
+            ).toList()
             server.multiKillWindowSecond = cfg.getFloat(
                 "MultiKillWindowSecond", "misc", 5.0f, 1.0f, 60.0f,
                 "Time window (seconds) in which consecutive kills by the same attacker count as a multi-kill."
@@ -539,5 +549,6 @@ internal object LegacyConfigManager {
             blockBlacklist = server.interactKeyBlacklistBlocks,
             entityBlacklist = server.interactKeyBlacklistEntities,
         )
+        com.tacz.legacy.common.item.LegacyGunPegboardItemConfigRead.init()
     }
 }
