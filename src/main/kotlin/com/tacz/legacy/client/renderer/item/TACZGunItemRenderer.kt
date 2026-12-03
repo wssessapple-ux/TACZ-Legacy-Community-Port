@@ -185,12 +185,40 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
 
         displayInstance?.setActiveGunTexture(registeredTexture)
         if (runtimeModel != null) {
+            val localPlayer = Minecraft.getMinecraft().player
+            val isLocalThirdPerson = transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_RIGHT_HAND &&
+                localPlayer != null &&
+                (stack === localPlayer.heldItemMainhand || stack === localPlayer.heldItemOffhand)
+            // 按"渲染栈实例 === 实体主手栈"匹配窗口内开火的射手（本机 F5 + 远端玩家）；
+            // 掉落物/展示框等无持有者匹配 → 不放行，特效不会画到无关枪械上。
+            val renderContextEntity = com.tacz.legacy.client.model.functional.MuzzleFlashRender.findRecentShotEntity(stack)
+                ?.takeIf { transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_RIGHT_HAND }
+            val previousShellSelf = com.tacz.legacy.client.model.functional.ShellRender.isSelf
+            val previousMuzzleSelf = com.tacz.legacy.client.model.functional.MuzzleFlashRender.isSelf
+            val previousThirdPersonEntity = com.tacz.legacy.client.model.functional.MuzzleFlashRender.getThirdPersonEntity()
+            com.tacz.legacy.client.model.functional.ShellRender.isSelf = isLocalThirdPerson || renderContextEntity != null
+            com.tacz.legacy.client.model.functional.MuzzleFlashRender.setThirdPersonEntity(renderContextEntity)
+            com.tacz.legacy.client.model.functional.MuzzleFlashRender.isSelf = isLocalThirdPerson || renderContextEntity != null
             runtimeModel.renderHand = false
             val previousBeamContext = BeamRenderer.pushRenderContext(beamRenderContext)
             try {
                 runtimeModel.render(stack)
+                if (transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_RIGHT_HAND && renderContextEntity != null &&
+                    com.tacz.legacy.client.particle.LegacyMuzzleParticles.hasPendingSmoke(renderContextEntity)) {
+                    val path = runtimeModel.muzzleFlashPosPath
+                    if (path != null && path.isNotEmpty()) {
+                        GlStateManager.pushMatrix()
+                        try {
+                            path.forEach(BedrockPart::translateAndRotateAndScale)
+                            com.tacz.legacy.client.particle.RenewSmokeAnchor.consume(renderContextEntity, stack)
+                        } finally { GlStateManager.popMatrix() }
+                    }
+                }
             } finally {
                 BeamRenderer.popRenderContext(previousBeamContext)
+                com.tacz.legacy.client.model.functional.MuzzleFlashRender.setThirdPersonEntity(previousThirdPersonEntity)
+                com.tacz.legacy.client.model.functional.ShellRender.isSelf = previousShellSelf
+                com.tacz.legacy.client.model.functional.MuzzleFlashRender.isSelf = previousMuzzleSelf
             }
             captureBloomIfSupported(transformType, registeredTexture, runtimeModel) {
                 runtimeModel.renderHand = false

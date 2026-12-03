@@ -5,11 +5,15 @@ import com.tacz.legacy.client.animation.screen.RefitTransform
 import com.tacz.legacy.client.compat.playeranimator.PlayerAnimatorClientHooks
 import com.tacz.legacy.client.audio.TACZClientAudioHooks
 import com.tacz.legacy.client.event.FirstPersonRenderGunEvent
+import com.tacz.legacy.client.event.LegacyClientFireFxHandler
 import com.tacz.legacy.client.event.LegacyClientHitMarkHandler
 import com.tacz.legacy.client.event.LegacyClientInputEventHandler
 import com.tacz.legacy.client.event.LegacyClientOverlayEventHandler
 import com.tacz.legacy.client.event.TACZCameraRecoilHandler
 import com.tacz.legacy.client.foundation.FocusedSmokeClientHooks
+import com.tacz.legacy.client.foundation.LegacyGunClockHooks
+import com.tacz.legacy.client.particle.RenewCameraSnapshot
+import com.tacz.legacy.client.particle.RenewSmokeAnchor
 import com.tacz.legacy.client.fpv.FpvClientHandler
 import com.tacz.legacy.client.fpv.FpvSelfRenderHandler
 import com.tacz.legacy.client.gui.AmmoBoxScreen
@@ -92,6 +96,11 @@ internal class ClientProxy : CommonProxy() {
         MinecraftForge.EVENT_BUS.register(MobRecoilTracker)
         MinecraftForge.EVENT_BUS.register(FpvClientHandler)
         MinecraftForge.EVENT_BUS.register(FpvSelfRenderHandler)
+        // 档1 枪口焰 RENEW 链路：暂停感知时钟钩子 + 相机快照/第三人称锚点 + 开火特效事件
+        MinecraftForge.EVENT_BUS.register(LegacyGunClockHooks)
+        MinecraftForge.EVENT_BUS.register(RenewCameraSnapshot::class.java)
+        MinecraftForge.EVENT_BUS.register(RenewSmokeAnchor::class.java)
+        MinecraftForge.EVENT_BUS.register(LegacyClientFireFxHandler::class.java)
     }
 
     override fun preInit(): Unit {

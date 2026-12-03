@@ -44,6 +44,7 @@ public class ClientAttachmentIndex {
     private float[] viewsFov;
     @Nullable
     private LaserConfig laserConfig;
+    private float muzzleFlashOffset = 0f;
 
     private ClientAttachmentIndex() {
     }
@@ -61,6 +62,7 @@ public class ClientAttachmentIndex {
         index.fov = display.getFov();
         index.viewsFov = normalizeViewsFov(display.getViewsFov(), index.views.length, index.fov);
         index.laserConfig = display.getLaserConfig();
+        index.muzzleFlashOffset = display.getMuzzleFlashOffset();
         index.attachmentModel = loadAttachmentModel(display.getModel(), assets, index.scope, index.sight);
         checkTextShow(display, index.attachmentModel);
         index.lodModel = loadLodModel(display.getAttachmentLod(), assets, index.scope, index.sight);
@@ -208,6 +210,10 @@ public class ClientAttachmentIndex {
     @Nullable
     public LaserConfig getLaserConfig() {
         return laserConfig;
+    }
+
+    public float getMuzzleFlashOffset() {
+        return muzzleFlashOffset;
     }
 
     @Nullable

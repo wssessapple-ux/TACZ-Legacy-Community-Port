@@ -158,7 +158,8 @@ internal object FirstPersonRenderGunEvent {
      */
     @JvmStatic
     fun onShoot() {
-        shootTimeStamp = System.currentTimeMillis()
+        shootTimeStamp = com.tacz.legacy.common.foundation.LegacyGunClock.clientNowMillis()
+        MuzzleFlashRender.onShoot()
     }
 
     @JvmStatic
@@ -181,6 +182,10 @@ internal object FirstPersonRenderGunEvent {
 
     @JvmStatic
     internal fun getCachedMuzzleGunId(): ResourceLocation? = cachedMuzzleGunId
+
+    /** 动画 particle_effects 通道本地尚未落地：locator 骨骼缓存后置，恒返回 null。 */
+    @JvmStatic
+    internal fun getCachedParticleLocatorOffset(gunId: ResourceLocation?, locator: String): Vector3f? = null
 
     @SubscribeEvent
     @JvmStatic
@@ -499,6 +504,18 @@ internal object FirstPersonRenderGunEvent {
         val gunId = prepared.gunId
         val partialTicks = prepared.partialTicks
 
+        // 上游在任何枪定位/动画之前抓手部 pass 基准；测量本地发射器尺寸时去掉该基准（不含 FOV 映射的世界基）。
+        val renewBasePoseInv = if (MuzzleFlashRender.hasRecentShot(player) ||
+            com.tacz.legacy.client.particle.LegacyMuzzleParticles.hasPendingFirstPersonSmoke(player)
+        ) run {
+            muzzleMatrixBuffer.clear()
+            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, muzzleMatrixBuffer)
+            muzzleMatrixBuffer.rewind()
+            Matrix4f().set(muzzleMatrixBuffer).takeIf {
+                com.tacz.legacy.client.particle.RenewMuzzleTransform.usable(it)
+            }?.invert()
+        } else null
+
         GlStateManager.pushMatrix()
         val guiOpen = isGuiOpen()
         val xBob = if (guiOpen) 0f else player.prevRenderArmPitch + (player.renderArmPitch - player.prevRenderArmPitch) * partialTicks
@@ -526,6 +543,7 @@ internal object FirstPersonRenderGunEvent {
             )
         }
 
+        val previousRenewBasePoseInv = com.tacz.legacy.client.model.functional.RenewFlashRenderer.setBasePoseInverse(renewBasePoseInv)
         try {
             GlStateManager.translate(0.0f, 1.5f, 0.0f)
             GlStateManager.rotate(180.0f, 0.0f, 0.0f, 1.0f)
@@ -548,7 +566,6 @@ internal object FirstPersonRenderGunEvent {
                 if (muzzleFlashRender != null) {
                     MuzzleFlashRender.isSelf = true
                     ShellRender.isSelf = true
-                    muzzleFlashRender.syncShotStamp(shootTimeStamp)
                     val gunDisplay = TACZClientAssetManager.getGunDisplay(prepared.displayId)
                     muzzleFlashRender.setActiveMuzzleFlash(gunDisplay?.getMuzzleFlash())
                 }
@@ -572,6 +589,12 @@ internal object FirstPersonRenderGunEvent {
                 GlStateManager.enableAlpha()
             }
 
+            // RENEW 开火后 50ms 窗口内提亮 lightmap，finally 中恢复。
+            val muzzleLightSaved = if (!bloomOnly) {
+                com.tacz.legacy.client.particle.LegacyMuzzleParticles.beginFirstPersonMuzzleLight(
+                    player, TACZClientAssetManager.getGunDisplay(prepared.displayId))
+            } else null
+
             try {
                 if (!bloomOnly && !loggedFirstPersonRender) {
                     TACZLegacy.logger.info("[FirstPersonRenderGunEvent] First-person render hook active for {}", gunId)
@@ -589,7 +612,7 @@ internal object FirstPersonRenderGunEvent {
                     } finally {
                         BeamRenderer.popRenderContext(previousBeamContext)
                     }
-                    cacheMuzzleRenderOffset(model, partialTicks)
+                    cacheMuzzleRenderOffset(model, partialTicks, renewBasePoseInv)
                     if (inlineBloom) {
                         val renderedInlineBloom = TACZBloomBridge.renderInlineFirstPersonBloom(prepared.registeredTexture) {
                             model.renderBloom(prepared.stack)
@@ -602,6 +625,7 @@ internal object FirstPersonRenderGunEvent {
                     model.renderBloom(prepared.stack)
                 }
             } finally {
+                com.tacz.legacy.client.particle.LegacyMuzzleParticles.endFirstPersonMuzzleLight(muzzleLightSaved)
                 model.renderHand = renderHand
                 if (!bloomOnly) {
                     MuzzleFlashRender.isSelf = false
@@ -612,6 +636,7 @@ internal object FirstPersonRenderGunEvent {
                 GlStateManager.disableRescaleNormal()
             }
         } finally {
+            com.tacz.legacy.client.model.functional.RenewFlashRenderer.setBasePoseInverse(previousRenewBasePoseInv)
             restoreRootNodeRenderState(rootNode, rootSnapshot)
             GlStateManager.popMatrix()
         }
@@ -906,7 +931,7 @@ internal object FirstPersonRenderGunEvent {
         return Triple(yaw + yawDelta, pitch + pitchDelta, roll + rollDelta)
     }
 
-    private fun cacheMuzzleRenderOffset(model: BedrockGunModel, partialTicks: Float) {
+    private fun cacheMuzzleRenderOffset(model: BedrockGunModel, partialTicks: Float, renewBasePoseInv: Matrix4f?) {
         val muzzlePath = model.muzzleFlashPosPath
         if (muzzlePath == null || muzzlePath.isEmpty()) {
             cachedMuzzleRenderOffset = null
@@ -931,6 +956,22 @@ internal object FirstPersonRenderGunEvent {
             cachedMuzzleFrameId = renderFrameId
             cachedMuzzleGunId = model.currentGunItem.takeIf { !it.isEmpty }?.let {
                 (it.item as? IGun)?.getGunId(it)
+            }
+            // RENEW 烟雾走自己的横向 FOV 世界映射；保留旧 tracer 缓存偏移（深度缩放）契约不变。
+            val fpPlayer = Minecraft.getMinecraft().player
+            if (fpPlayer != null && renewBasePoseInv != null &&
+                com.tacz.legacy.client.particle.LegacyMuzzleParticles.hasPendingFirstPersonSmoke(fpPlayer)
+            ) {
+                val emitterTransform = Matrix4f(renewBasePoseInv).mul(poseMatrix)
+                val localScale = Vector3f(emitterTransform.m00(), emitterTransform.m01(), emitterTransform.m02()).length()
+                val worldParticleScale = localScale * com.tacz.legacy.client.particle.RenewMuzzleTransform.worldParticleScale(zFovScale)
+                if (worldParticleScale.isFinite() && worldParticleScale > 0.0f) {
+                    com.tacz.legacy.client.particle.RenewCameraSnapshot.toWorld(poseMatrix, partialTicks, zFovScale)?.let { worldMuzzle ->
+                        com.tacz.legacy.client.particle.LegacyMuzzleParticles.consumeFirstPersonSmoke(
+                            model.currentGunItem, worldMuzzle, worldParticleScale,
+                        )
+                    }
+                }
             }
             logTracerDebugMuzzleOffset(partialTicks, zFovScale)
             logTracerDebugMuzzleScreenPosition()

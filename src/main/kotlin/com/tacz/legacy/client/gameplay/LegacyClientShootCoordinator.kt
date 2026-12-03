@@ -198,6 +198,7 @@ internal object LegacyClientShootCoordinator {
             }
             // Record shoot timestamp for procedural recoil/sway animation
             FirstPersonRenderGunEvent.onShoot()
+            com.tacz.legacy.client.particle.LegacyMuzzleParticles.onShoot(player, stack)
             TACZCameraRecoilHandler.onLocalGunFire(player, stack)
             MinecraftForge.EVENT_BUS.post(GunFirePostEvent(player, stack, Side.CLIENT))
         }
@@ -258,6 +259,7 @@ internal object LegacyClientShootCoordinator {
                             TACZClientGunSoundCoordinator.playShootSound(player, display, gunData)
                         }
                         FirstPersonRenderGunEvent.onShoot()
+                        com.tacz.legacy.client.particle.LegacyMuzzleParticles.onShoot(player, stack)
                         TACZCameraRecoilHandler.onLocalGunFire(player, stack)
                         MinecraftForge.EVENT_BUS.post(GunFirePostEvent(player, stack, Side.CLIENT))
                     }

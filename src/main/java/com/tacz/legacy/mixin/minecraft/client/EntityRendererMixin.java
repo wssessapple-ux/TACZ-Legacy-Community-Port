@@ -4,6 +4,7 @@ import com.tacz.legacy.api.client.other.KeepingItemRenderer;
 import com.tacz.legacy.api.item.IGun;
 import com.tacz.legacy.client.event.FirstPersonFovHooks;
 import com.tacz.legacy.client.fpv.FpvController;
+import com.tacz.legacy.client.particle.RenewCameraSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.renderer.EntityRenderer;
@@ -57,6 +58,11 @@ public abstract class EntityRendererMixin {
     private void tacz$applyGunScopeFov(float partialTicks, boolean useFOVSetting, CallbackInfoReturnable<Float> cir) {
         float resolved = FirstPersonFovHooks.applyFovModifier(cir.getReturnValue(), partialTicks, useFOVSetting);
         cir.setReturnValue(resolved);
+    }
+
+    @Inject(method = "orientCamera", at = @At("RETURN"))
+    private void tacz$captureRenewCameraSnapshot(float partialTicks, CallbackInfo ci) {
+        RenewCameraSnapshot.capture(partialTicks);
     }
 
     private boolean tacz$shouldSkipHandBobbing() {

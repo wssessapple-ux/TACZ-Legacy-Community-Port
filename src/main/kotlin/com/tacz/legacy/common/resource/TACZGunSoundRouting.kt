@@ -16,6 +16,20 @@ public data class TACZNearbyFireSoundProfile(
 )
 
 public object TACZGunSoundRouting {
+    /** DEFAULT billboard uses the effective MUZZLE attachment's typed silence flag, as upstream. */
+    @JvmStatic
+    public fun shouldHideDefaultMuzzleFlash(stack: ItemStack): Boolean {
+        val gun = stack.item as? IGun ?: return false
+        val installed = gun.getAttachmentId(stack, AttachmentType.MUZZLE)
+        val id = if (installed != DefaultAssets.EMPTY_ATTACHMENT_ID) installed
+            else gun.getBuiltInAttachmentId(stack, AttachmentType.MUZZLE)
+        if (id == DefaultAssets.EMPTY_ATTACHMENT_ID) return false
+        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val value = TACZGunPropertyResolver.attachmentDataFor(snapshot, id)
+            ?.modifiers?.get("silence")?.getValue() as? TACZSilenceModifierValue
+        return value?.useSilenceSound == true
+    }
+
     @JvmStatic
     public fun resolveNearbyFireSoundProfile(stack: ItemStack): TACZNearbyFireSoundProfile {
         val defaultDistance = LegacyConfigManager.common.defaultGunFireSoundDistance.coerceAtLeast(0)

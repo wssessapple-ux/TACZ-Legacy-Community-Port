@@ -87,6 +87,7 @@ internal data class ClientConfigValues(
     var enableOcularInflate: Boolean = true,
     var ocularInflate: Double = 0.0005,
     var vboDebugOverlayEnable: Boolean = false,
+    var renderMuzzleSmoke: Boolean = true,
 )
 
 internal data class ServerConfigValues(
@@ -377,6 +378,10 @@ internal object LegacyConfigManager {
             client.vboDebugOverlayEnable = cfg.getBoolean(
                 "VboDebugOverlayEnable", "render", false,
                 "Show the VBO cache stats (hit/fallback/rebuild/VRAM) in the debug overlay. Only visible while the F3 debug screen is open. Off by default; for developers only."
+            )
+            client.renderMuzzleSmoke = cfg.getBoolean(
+                "RenderMuzzleSmoke", "render", true,
+                "Whether to render the muzzle smoke particles for RENEW-type guns."
             )
         } catch (t: Throwable) {
             TACZLegacy.logger.warn("Failed to load ${side.name.lowercase()} config, using defaults.", t)

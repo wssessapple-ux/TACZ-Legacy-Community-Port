@@ -55,6 +55,18 @@ internal object TACZGunPropertyResolver {
     }
 
     /**
+     * 取"该配件在当前枪上实际生效的数据"。
+     * 对齐上游 exclusive_attachments 语义：枪的独占附件命中时整份替换配件自身 data；
+     * 未命中回落配件索引 data。本地尚未落地 C10 独占替换，exclusiveMap 默认空映射。
+     */
+    internal fun attachmentDataFor(
+        snapshot: TACZRuntimeSnapshot,
+        attachmentId: ResourceLocation,
+        exclusiveMap: Map<ResourceLocation, TACZAttachmentDataDefinition> = emptyMap(),
+    ): TACZAttachmentDataDefinition? =
+        exclusiveMap[attachmentId] ?: snapshot.attachments[attachmentId]?.data
+
+    /**
      * 兼容层 ③ C1-1：收集枪上所有配件对某属性的 numeric modifier（GUI 与玩法共用同一实现）。
      * 注：未含 C10 exclusive_attachments 整份替换（独立治理项），直接按装配的配件 id 索引。
      */
