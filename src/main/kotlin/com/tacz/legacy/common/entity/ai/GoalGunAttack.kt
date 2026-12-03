@@ -6,7 +6,9 @@ import com.tacz.legacy.api.entity.IGunOperator
 import com.tacz.legacy.api.entity.ShootResult
 import com.tacz.legacy.api.entity.StrafeSide
 import com.tacz.legacy.api.item.IGun
+import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.common.entity.EntityGunMob
+import com.tacz.legacy.common.resource.GunDataAccessor
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.ai.EntityAIBase
 import java.util.function.Supplier
@@ -121,6 +123,10 @@ internal class GoalGunAttack(private val mob: EntityGunMob) : EntityAIBase() {
         val gun = stack?.item as? IGun
         val ammo = if (stack != null && gun != null) gun.getCurrentAmmoCount(stack) else 0
         val reserve = if (stack != null && gun != null) gun.getDummyAmmoAmount(stack) else 0
+        val fireMode = if (stack != null && gun != null) gun.getFireMode(stack) else FireMode.UNKNOWN
+        val shootIntervalMs = if (stack != null && gun != null) {
+            GunDataAccessor.getGunData(gun.getGunId(stack))?.getShootIntervalMs(fireMode) ?: 0L
+        } else 0L
         return GunMobSituation(
             target = current,
             targetAlive = current.isEntityAlive,
@@ -134,6 +140,9 @@ internal class GoalGunAttack(private val mob: EntityGunMob) : EntityAIBase() {
             meleeCooldownMs = operator.getSynMeleeCoolDown(),
             health = mob.health,
             maxHealth = mob.maxHealth,
+            fireMode = fireMode,
+            shootIntervalMs = shootIntervalMs,
+            isElite = mob.isElite,
         )
     }
 

@@ -1,5 +1,6 @@
 package com.tacz.legacy.api.entity
 
+import com.tacz.legacy.api.item.gun.FireMode
 import net.minecraft.entity.EntityLivingBase
 
 /**
@@ -56,6 +57,12 @@ public class GunMobSituation(
     public val meleeCooldownMs: Long,
     public val health: Float,
     public val maxHealth: Float,
+    /** 当前枪开火模式；未知时由 brain 按身份兜底。 */
+    public val fireMode: FireMode = FireMode.UNKNOWN,
+    /** 当前枪射速间隔（毫秒）；<=0 表示取不到射速数据。 */
+    public val shootIntervalMs: Long = 0L,
+    /** 是否精英（特种兵）；模式未知时决定兜底节奏。 */
+    public val isElite: Boolean = false,
 )
 
 /**

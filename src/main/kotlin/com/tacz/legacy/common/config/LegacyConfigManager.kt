@@ -120,6 +120,8 @@ internal data class ServerConfigValues(
     var mobStrafeSpeed: Double = 0.8,
     var mobStrafeSwitchTicks: Int = 14,
     var mobRetreatSpeed: Double = 1.0,
+    /** 全自动怪物射速倍率：0.75 = 射速压到 75%（间隔相应拉长）；1.0 = 按枪原生 RPM。 */
+    var mobAutoFireRate: Double = 0.75,
 )
 
 internal enum class ServerToggleKey(
@@ -500,6 +502,10 @@ internal object LegacyConfigManager {
             server.mobRetreatSpeed = cfg.getFloat(
                 "MobRetreatSpeed", "mob", 1.0f, 0.1f, 2.0f,
                 "Back-off speed factor when retreating from point-blank range."
+            ).toDouble()
+            server.mobAutoFireRate = cfg.getFloat(
+                "MobAutoFireRate", "mob", 0.75f, 0.1f, 1.5f,
+                "Full-auto gun mob fire-rate factor (0.75 = 75% of native RPM, longer interval). Semi-auto ignores this."
             ).toDouble()
             server.enableTableFilter = cfg.getBoolean(
                 "EnableDefaultGunSmithTableFilter", "misc", true,
