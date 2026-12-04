@@ -130,6 +130,10 @@ public final class BeamRenderer {
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
+        // 光束 RenderType 本身不带 alphaTest 状态；1.12 的 alpha test 从物品渲染上下文继承，
+        // 开启时低 alpha 片元（淡出末端）会被裁掉。绘制期间关闭，出口按原值恢复。
+        boolean previousAlphaTest = GL11.glGetBoolean(GL11.GL_ALPHA_TEST);
+        int previousShadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
 
         GlStateManager.pushMatrix();
         try {
@@ -148,6 +152,10 @@ public final class BeamRenderer {
             minecraft.getTextureManager().bindTexture(LASER_BEAM_TEXTURE);
             GlStateManager.disableLighting();
             GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            // 渐变依赖逐顶点 alpha 插值；若调用方残留 GL_FLAT，四边形只取末顶点 alpha（淡出端 0）→ 整条光束不可见。
+            // 显式恢复 GL_SMOOTH，结束按原值还原。
+            GL11.glShadeModel(GL11.GL_SMOOTH);
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(
                     GlStateManager.SourceFactor.SRC_ALPHA,
@@ -179,6 +187,12 @@ public final class BeamRenderer {
             );
             GlStateManager.enableCull();
             GlStateManager.enableLighting();
+            GL11.glShadeModel(previousShadeModel);
+            if (previousAlphaTest) {
+                GlStateManager.enableAlpha();
+            } else {
+                GlStateManager.disableAlpha();
+            }
             GlStateManager.popMatrix();
         }
     }
