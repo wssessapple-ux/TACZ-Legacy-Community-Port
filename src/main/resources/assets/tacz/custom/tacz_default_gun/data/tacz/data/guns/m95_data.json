@@ -8,6 +8,12 @@
   ],
   "bolt": "manual_action",
   "rpm": 151,
+  "recoil_push": {
+    "ground_strength": 0.05,
+    "air_strength": 0.25,
+    "sneak_strength": 0.025,
+    "crawl_strength": 0.0
+  },
   "bullet": {
     "life": 1.1,
     "bullet_amount": 1,
