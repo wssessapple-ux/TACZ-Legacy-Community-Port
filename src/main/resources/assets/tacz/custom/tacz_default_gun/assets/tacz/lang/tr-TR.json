@@ -83,5 +83,7 @@
   "tacz.attachment.stock_militech_b5.name": "Militech B5 Dipçik",
   "tacz.attachment.oem_stock_heavy.name": "Fabrika Çıkışı Ağır Dipçik",
   "tacz.attachment.oem_stock_light.name": "Fabrika Çıkışı Hafif Dipçik",
-  "tacz.attachment.oem_stock_tactical.name": "Fabrika Çıkışı Taktiksel Dipçik"
+  "tacz.attachment.oem_stock_tactical.name": "Fabrika Çıkışı Taktiksel Dipçik",
+  "tacz.attachment.scope_c79.name": "§5C79 Heavy Duty Optical Sight",
+  "tacz.attachment.sight_apm4s.name": "§aAPM4s Red Dot Reflex Sight"
 }
