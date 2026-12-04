@@ -477,3 +477,9 @@ message.tacz.ammo_storage.no_ammo_box_stock=补充失败，无该种类库存
 tooltip.tacz.ammo_storage.description=可携带的大容量弹药库，
 tooltip.tacz.ammo_storage.description.extra=能快捷补充或收纳弹药盒中的弹药
 
+tacz.slot_adapter.riser_pistol_low.name=手枪低增高座
+tacz.slot_adapter.riser_pistol_mid.name=手枪中增高座
+tacz.slot_adapter.riser_pistol_high.name=手枪高增高座
+tacz.slot_adapter.riser_rail_mid.name=导轨中增高座
+tacz.slot_adapter.riser_rail_high.name=导轨高增高座
+tacz.slot_adapter.riser_rail_unity.name=Unity 增高座

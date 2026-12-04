@@ -477,3 +477,9 @@ message.tacz.ammo_storage.no_ammo_box_stock=Refill failed, no stock of this ammo
 tooltip.tacz.ammo_storage.description=A portable high-capacity ammo storage
 tooltip.tacz.ammo_storage.description.extra=for quickly refilling or storing ammo box contents
 
+tacz.slot_adapter.riser_pistol_low.name=Pistol Low Riser
+tacz.slot_adapter.riser_pistol_mid.name=Pistol Mid Riser
+tacz.slot_adapter.riser_pistol_high.name=Pistol High Riser
+tacz.slot_adapter.riser_rail_mid.name=Rail Mid Riser
+tacz.slot_adapter.riser_rail_high.name=Rail High Riser
+tacz.slot_adapter.riser_rail_unity.name=Unity Riser
