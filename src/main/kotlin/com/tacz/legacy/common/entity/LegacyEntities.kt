@@ -16,6 +16,8 @@ import com.tacz.legacy.common.resource.TACZIgniteValue
 import com.tacz.legacy.common.config.BossKillConfigRead
 import com.tacz.legacy.common.config.HeadShotAabbConfigRead
 import com.tacz.legacy.common.config.LegacyConfigManager
+import com.tacz.legacy.common.item.LegacyItems
+import com.tacz.legacy.common.registry.LegacySoundEvents
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.KillFeedCategory
 import com.tacz.legacy.common.network.message.event.KillStreakTracker
@@ -31,11 +33,13 @@ import net.minecraft.entity.projectile.EntityThrowable
 import net.minecraft.entity.monster.EntityEnderman
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.entity.player.EntityPlayerMP
+import net.minecraft.item.ItemStack
 import net.minecraft.block.material.Material
 import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.nbt.NBTTagList
 import net.minecraft.init.Blocks
 import net.minecraft.util.DamageSource
+import net.minecraft.util.SoundCategory
 import net.minecraft.util.EntityDamageSource
 import net.minecraft.util.EnumParticleTypes
 import net.minecraft.util.ResourceLocation
@@ -513,6 +517,7 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
             RayTraceResult.Type.BLOCK -> {
                 val hitPos = result.hitVec ?: Vec3d(posX, posY, posZ)
                 val state = world.getBlockState(result.blockPos)
+                TACZLegacy.logger.info("[TargetDebug] bullet BLOCK hit block={} side={} pos={}", state.block.registryName, result.sideHit, result.blockPos)
                 // 命中方块响应与特效之前发布可取消事件；取消则本次命中不再产生后续方块处理。
                 if (MinecraftForge.EVENT_BUS.post(AmmoHitBlockEvent(world, result, state, this, gunId, ammoId, gunDisplayId))) return
                 val targetBlock = state.block as? LegacyTargetBlock
@@ -1059,4 +1064,48 @@ internal class TargetMinecartEntity : EntityMinecartEmpty {
     constructor(worldIn: World) : super(worldIn)
 
     constructor(worldIn: World, x: Double, y: Double, z: Double) : super(worldIn, x, y, z)
+
+    init {
+        // 上游 TargetMinecart 的碰撞箱（0.75 x 2.4），保证靶面与头颅渲染高度一致。
+        setSize(0.75f, 2.4f)
+    }
+
+    /** 命名靶车的渲染名；渲染器据此叠加玩家头颅。 */
+    internal val profileRenderName: String?
+        get() = if (hasCustomName()) customNameTag else null
+
+    /**
+     * 被子弹击中时只播放受击效果，不累积矿车损坏值，否则靶车会被几发子弹直接打掉。
+     * 其他伤害（玩家近战等）保持原版矿车行为。
+     */
+    override fun attackEntityFrom(source: DamageSource, amount: Float): Boolean {
+        if (source.immediateSource !is EntityKineticBullet) {
+            return super.attackEntityFrom(source, amount)
+        }
+        if (world.isRemote || isDead) {
+            return true
+        }
+        if (isEntityInvulnerable(source)) {
+            return false
+        }
+        rollingDirection = -rollingDirection
+        rollingAmplitude = 10
+        markVelocityChanged()
+        world.playSound(null, posX, posY, posZ, LegacySoundEvents.TARGET_BLOCK_HIT, SoundCategory.NEUTRAL, 1.0f, 1.0f)
+        return true
+    }
+
+    /** 掉落靶车物品而不是原版矿车 */
+    override fun killMinecart(source: DamageSource) {
+        setDead()
+        if (world.gameRules.getBoolean("doEntityDrops")) {
+            val stack = ItemStack(LegacyItems.TARGET_MINECART)
+            if (hasCustomName()) {
+                stack.setStackDisplayName(customNameTag)
+            }
+            entityDropItem(stack, 0.0f)
+        }
+    }
+
+    override fun getCartItem(): ItemStack = ItemStack(LegacyItems.TARGET_MINECART)
 }

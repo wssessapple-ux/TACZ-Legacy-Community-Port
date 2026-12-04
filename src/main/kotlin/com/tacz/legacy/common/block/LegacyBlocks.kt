@@ -376,12 +376,25 @@ internal class LegacyTargetBlock(path: String) : LegacyBaseBlock(path, Material.
         shooter: EntityPlayer?,
     ): Unit {
         if (worldIn.isRemote) return
-        if (side.opposite != state.getValue(FACING)) return
-        if (!state.getValue(STAND)) return
+        TACZLegacy.logger.info("[TargetDebug] onBulletHit enter side={} side.opposite={} facing={} stand={} half={}", side, side.opposite, state.getValue(FACING), state.getValue(STAND), state.getValue(HALF))
+        if (side.opposite != state.getValue(FACING)) {
+            TACZLegacy.logger.info("[TargetDebug] blocked: facing mismatch (opposite={} facing={})", side.opposite, state.getValue(FACING))
+            return
+        }
+        if (!state.getValue(STAND)) {
+            TACZLegacy.logger.info("[TargetDebug] blocked: already down (stand=false)")
+            return
+        }
         val lowerPos = if (state.getValue(HALF) == BlockDoublePlant.EnumBlockHalf.UPPER) pos.down() else pos
         val lowerState = worldIn.getBlockState(lowerPos)
-        if (lowerState.block !== this || !lowerState.getValue(STAND)) return
-        val tile = worldIn.getTileEntity(lowerPos) as? TargetTileEntity ?: return
+        if (lowerState.block !== this || !lowerState.getValue(STAND)) {
+            TACZLegacy.logger.info("[TargetDebug] blocked: lower state invalid block={} stand={}", lowerState.block.registryName, lowerState.getValue(STAND))
+            return
+        }
+        val tile = worldIn.getTileEntity(lowerPos) as? TargetTileEntity ?: run {
+            TACZLegacy.logger.info("[TargetDebug] blocked: target tile entity missing at {}", lowerPos)
+            return
+        }
         val isUpper = state.getValue(HALF) == BlockDoublePlant.EnumBlockHalf.UPPER
         tile.power = TargetLogic.redstoneStrength(
             hitVec.x - lowerPos.x,

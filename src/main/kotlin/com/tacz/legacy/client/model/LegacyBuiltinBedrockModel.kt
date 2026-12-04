@@ -24,9 +24,11 @@ import java.nio.charset.StandardCharsets
 internal object LegacyBuiltinBedrockModel {
     internal const val TARGET: String = "target"
     internal const val STATUE: String = "statue"
+    internal const val TARGET_MINECART: String = "target_minecart"
 
     internal val TARGET_TEXTURE: ResourceLocation = texture("block/target")
     internal val STATUE_TEXTURE: ResourceLocation = texture("block/statue")
+    internal val TARGET_MINECART_TEXTURE: ResourceLocation = texture("entity/target_minecart")
 
     private val gson = GsonBuilder()
         .registerTypeAdapter(CubesItem::class.java, CubesItem.Deserializer())

@@ -113,6 +113,10 @@ internal class ClientProxy : CommonProxy() {
             IRenderFactory { manager -> RenderKineticBullet(manager) },
         )
         RenderingRegistry.registerEntityRenderingHandler(
+            com.tacz.legacy.common.entity.TargetMinecartEntity::class.java,
+            IRenderFactory { manager -> com.tacz.legacy.client.renderer.entity.TargetMinecartRenderer(manager) },
+        )
+        RenderingRegistry.registerEntityRenderingHandler(
             EntityDrone::class.java,
             IRenderFactory { manager -> RenderDrone(manager) },
         )

@@ -15,6 +15,7 @@ import com.tacz.legacy.common.block.entity.GunSmithTableTileEntity
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.EntityFpvDrone
 import com.tacz.legacy.common.entity.EntityGrenade
+import com.tacz.legacy.common.entity.TargetMinecartEntity
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageFpvControlState
 import com.tacz.legacy.common.resource.BoltType
@@ -23,6 +24,7 @@ import com.tacz.legacy.common.resource.TACZGunPackPresentation
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
 import com.tacz.legacy.common.registry.LegacyCreativeTabs
 import com.tacz.legacy.common.gui.LegacyGuiIds
+import net.minecraft.block.BlockRailBase
 import net.minecraft.block.state.IBlockState
 import net.minecraft.util.text.translation.I18n
 import net.minecraft.client.util.ITooltipFlag
@@ -62,7 +64,7 @@ internal object LegacyItems {
     internal val AMMO: AmmoItem = AmmoItem().named("ammo", LegacyCreativeTabs.AMMO)
     internal val ATTACHMENT: AttachmentItem = AttachmentItem().named("attachment", LegacyCreativeTabs.PARTS)
     internal val AMMO_BOX: AmmoBoxItem = AmmoBoxItem().named("ammo_box", LegacyCreativeTabs.OTHER)
-    internal val TARGET_MINECART: LegacySimpleItem = LegacySimpleItem(maxStackSize = 1).named("target_minecart", LegacyCreativeTabs.OTHER)
+    internal val TARGET_MINECART: TargetMinecartItem = TargetMinecartItem().named("target_minecart", LegacyCreativeTabs.OTHER)
     internal val DRONE_CIVILIAN: DroneItem = DroneItem(isMilitary = false).named("drone_civilian", LegacyCreativeTabs.TACTICAL)
     internal val DRONE_MILITARY: DroneItem = DroneItem(isMilitary = true).named("drone_military", LegacyCreativeTabs.TACTICAL)
     internal val FPV_DRONE: FpvDroneItem = FpvDroneItem().named("fpv_drone", LegacyCreativeTabs.TACTICAL)
@@ -159,6 +161,41 @@ internal object LegacyItems {
 internal open class LegacySimpleItem(maxStackSize: Int = 64) : Item() {
     init {
         this.maxStackSize = maxStackSize
+    }
+}
+
+/**
+ * 靶车物品：与原版矿车物品一样只能放置在铁轨上（原先为普通物品，无法放置）。
+ */
+internal class TargetMinecartItem : LegacySimpleItem(maxStackSize = 1) {
+    override fun onItemUse(
+        player: EntityPlayer,
+        worldIn: World,
+        pos: BlockPos,
+        hand: EnumHand,
+        facing: EnumFacing,
+        hitX: Float,
+        hitY: Float,
+        hitZ: Float,
+    ): EnumActionResult {
+        val state = worldIn.getBlockState(pos)
+        if (!BlockRailBase.isRailBlock(state)) {
+            return EnumActionResult.FAIL
+        }
+        val stack = player.getHeldItem(hand)
+        if (!worldIn.isRemote) {
+            val railBlock = state.block as? BlockRailBase
+            val direction = railBlock?.getRailDirection(worldIn, pos, state, null)
+                ?: BlockRailBase.EnumRailDirection.NORTH_SOUTH
+            val yOffset = if (direction.isAscending) 0.5 else 0.0
+            val cart = TargetMinecartEntity(worldIn, pos.x + 0.5, pos.y + 0.0625 + yOffset, pos.z + 0.5)
+            if (stack.hasDisplayName()) {
+                cart.customNameTag = stack.displayName
+            }
+            worldIn.spawnEntity(cart)
+        }
+        stack.shrink(1)
+        return EnumActionResult.SUCCESS
     }
 }
 
