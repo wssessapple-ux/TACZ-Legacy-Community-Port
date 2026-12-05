@@ -1,5 +1,6 @@
 package com.tacz.legacy.common.network.message.client
 
+import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.common.advancement.GunRefitTrigger
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
@@ -44,7 +45,14 @@ public class ClientMessageRefitGun() : IMessage, IMessageHandler<ClientMessageRe
             if (message.gunSlotIndex !in 0 until player.inventory.sizeInventory) {
                 return@addScheduledTask
             }
+            // 枪槽与配件槽不能是同一格；枪槽必须确为枪械。
+            if (message.gunSlotIndex == message.attachmentSlotIndex) {
+                return@addScheduledTask
+            }
             val gunStack = player.inventory.getStackInSlot(message.gunSlotIndex)
+            if (IGun.getIGunOrNull(gunStack) == null) {
+                return@addScheduledTask
+            }
             val attachmentStack = player.inventory.getStackInSlot(message.attachmentSlotIndex)
             val swapResult = LegacyGunRefitRuntime.swapAttachment(gunStack, attachmentStack, message.attachmentType) ?: return@addScheduledTask
             player.inventory.setInventorySlotContents(message.attachmentSlotIndex, swapResult.previousAttachment)

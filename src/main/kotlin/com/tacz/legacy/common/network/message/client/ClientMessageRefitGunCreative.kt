@@ -1,5 +1,6 @@
 package com.tacz.legacy.common.network.message.client
 
+import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
 import com.tacz.legacy.common.item.LegacyItems
@@ -47,6 +48,9 @@ public class ClientMessageRefitGunCreative() : IMessage, IMessageHandler<ClientM
             }
             val attachmentId = runCatching { ResourceLocation(message.attachmentIdRaw) }.getOrNull() ?: return@addScheduledTask
             val gunStack = player.inventory.getStackInSlot(message.gunSlotIndex)
+            if (IGun.getIGunOrNull(gunStack) == null) {
+                return@addScheduledTask
+            }
             val attachmentStack = ItemStack(LegacyItems.ATTACHMENT).apply {
                 LegacyItems.ATTACHMENT.setAttachmentId(this, attachmentId)
             }

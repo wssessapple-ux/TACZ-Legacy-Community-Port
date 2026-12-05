@@ -20,6 +20,7 @@ import com.tacz.legacy.common.application.refit.LegacyRefitInventorySlot
 import com.tacz.legacy.common.item.LegacySlotAdapterHelper
 import com.tacz.legacy.common.item.LegacyVariantHelper
 import com.tacz.legacy.common.network.TACZNetworkHandler
+import com.tacz.legacy.common.network.message.client.ClientMessageInstallVirtualAttachment
 import com.tacz.legacy.common.network.message.client.ClientMessageLaserColor
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerFireSelect
 import com.tacz.legacy.common.network.message.client.ClientMessageRefitGun
@@ -82,6 +83,11 @@ internal class GunRefitScreen : GuiScreen() {
 	}
 
 	override fun initGui() {
+		if (handlingClick) {
+			// 点击处理期间推迟重建，见 mouseClicked
+			pendingInit = true
+			return
+		}
 		super.initGui()
 		buttonList.clear()
 		slotButtons.clear()
@@ -106,6 +112,26 @@ internal class GunRefitScreen : GuiScreen() {
 		addSlotButtons()
 		addInventoryButtons()
 		addLaserControls()
+	}
+
+	private var handlingClick: Boolean = false
+	private var pendingInit: Boolean = false
+
+	override fun mouseClicked(mouseX: Int, mouseY: Int, mouseButton: Int) {
+		// 原版 GuiScreen.mouseClicked 在 actionPerformed 后不会 break。若在遍历按钮时调用 initGui 重建按钮，
+		// 新生成在同一位置的“下一页”按钮会被同一次点击连续触发，导致直接跳到最后一页。
+		handlingClick = true
+		try {
+			super.mouseClicked(mouseX, mouseY, mouseButton)
+		} finally {
+			handlingClick = false
+		}
+		if (pendingInit) {
+			pendingInit = false
+			if (mc.currentScreen === this) {
+				initGui()
+			}
+		}
 	}
 
 	override fun doesGuiPauseGame(): Boolean = false
@@ -241,13 +267,13 @@ internal class GunRefitScreen : GuiScreen() {
 						return
 					}
 					val attachmentId = (inventoryButton.candidate.stack.item as? IAttachment)?.getAttachmentId(inventoryButton.candidate.stack) ?: return
-					TACZNetworkHandler.sendToServer(
-						ClientMessageRefitGunCreative(
-							attachmentId,
-							player.inventory.currentItem,
-							selectedType,
-						),
-					)
+					val message = when {
+						LegacyGunRefitRuntime.isVirtualOem(inventoryButton.candidate.stack) ->
+							ClientMessageInstallVirtualAttachment(player.inventory.currentItem, selectedType, attachmentId)
+						else ->
+							ClientMessageRefitGunCreative(attachmentId, player.inventory.currentItem, selectedType)
+					}
+					TACZNetworkHandler.sendToServer(message)
 				}
 			}
 		}
@@ -264,7 +290,12 @@ internal class GunRefitScreen : GuiScreen() {
 
 		if (!HIDE_GUN_PROPERTY_PANEL) {
 			drawStatsPanel(mouseX, mouseY)
+		} else {
+			drawWorkbenchInfo()
 		}
+
+		// 改装面板背景层（槽位框 + 标题/页码/已装配件图标）
+		drawAttachmentPanelBackdrop()
 
 		super.drawScreen(mouseX, mouseY, partialTicks)
 		drawColorPreview()
@@ -358,21 +389,15 @@ internal class GunRefitScreen : GuiScreen() {
 	private fun installFocusedSmokeCandidate(player: EntityPlayerSP, candidate: RefitCandidate): ResourceLocation? {
 		val attachmentId = (candidate.stack.item as? IAttachment)?.getAttachmentId(candidate.stack) ?: return null
 		val slotIndex = candidate.inventorySlotIndex
-		if (slotIndex != null) {
-			TACZNetworkHandler.sendToServer(
-				ClientMessageRefitGun(
-					slotIndex,
-					player.inventory.currentItem,
-					selectedType,
-				),
+		when {
+			slotIndex != null -> TACZNetworkHandler.sendToServer(
+				ClientMessageRefitGun(slotIndex, player.inventory.currentItem, selectedType),
 			)
-		} else {
-			TACZNetworkHandler.sendToServer(
-				ClientMessageRefitGunCreative(
-					attachmentId,
-					player.inventory.currentItem,
-					selectedType,
-				),
+			LegacyGunRefitRuntime.isVirtualOem(candidate.stack) -> TACZNetworkHandler.sendToServer(
+				ClientMessageInstallVirtualAttachment(player.inventory.currentItem, selectedType, attachmentId),
+			)
+			else -> TACZNetworkHandler.sendToServer(
+				ClientMessageRefitGunCreative(attachmentId, player.inventory.currentItem, selectedType),
 			)
 		}
 		return attachmentId
@@ -994,8 +1019,15 @@ internal class GunRefitScreen : GuiScreen() {
 			.filter { slotIndex -> slotIndex != player.inventory.currentItem }
 			.map { slotIndex -> LegacyRefitInventorySlot(slotIndex, player.inventory.getStackInSlot(slotIndex)) }
 			.toList()
-		return LegacyGunRefitRuntime.compatibleInventorySlots(currentGunStack(), type, slots)
+		val gunStack = currentGunStack()
+		val inventoryCandidates = LegacyGunRefitRuntime.compatibleInventorySlots(gunStack, type, slots)
 			.map { slot -> RefitCandidate(stack = slot.stack, inventorySlotIndex = slot.slotIndex) }
+		val inventoryIds = inventoryCandidates.mapNotNull { candidate ->
+			IAttachment.getIAttachmentOrNull(candidate.stack)?.getAttachmentId(candidate.stack)
+		}.toSet()
+		val virtualCandidates = LegacyGunRefitRuntime.compatibleVirtualAttachments(gunStack, type, inventoryIds)
+			.map { stack -> RefitCandidate(stack = stack) }
+		return inventoryCandidates + virtualCandidates
 	}
 
 	private fun inventoryMaxPage(): Int {
@@ -1012,7 +1044,9 @@ internal class GunRefitScreen : GuiScreen() {
 		if (attachment.isEmpty) {
 			return
 		}
-		if (player.inventory.getFirstEmptyStack() == -1) {
+		if (!player.capabilities.isCreativeMode && !LegacyGunRefitRuntime.isVirtualOem(attachment) &&
+			player.inventory.getFirstEmptyStack() == -1
+		) {
 			player.sendMessage(TextComponentTranslation("gui.tacz.gun_refit.unload.no_space"))
 			return
 		}

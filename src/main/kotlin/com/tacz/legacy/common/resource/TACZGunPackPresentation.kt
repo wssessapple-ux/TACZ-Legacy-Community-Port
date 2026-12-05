@@ -1,5 +1,6 @@
 package com.tacz.legacy.common.resource
 
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.tacz.legacy.api.item.attachment.AttachmentType
 import net.minecraft.util.ResourceLocation
@@ -155,9 +156,83 @@ internal object TACZGunPackPresentation {
         gunId: ResourceLocation,
         type: AttachmentType,
     ): ResourceLocation? {
+        // default_attached 仅在新枪初始化时写入，卸下后的回退由 display_attachment 决定。
+        return resolveBuiltinAttachmentSpec(snapshot, gunId, type)?.displayAttachment
+    }
+
+    /** DATA-13：default_attached/default 语义——新生成的枪应预装的配件。 */
+    fun resolveDefaultAttachedAttachmentId(
+        snapshot: TACZRuntimeSnapshot,
+        gunId: ResourceLocation,
+        type: AttachmentType,
+    ): ResourceLocation? = resolveBuiltinAttachmentSpec(snapshot, gunId, type)?.defaultAttachment
+
+    data class BuiltinAttachmentSpec(
+        val attachments: List<ResourceLocation>,
+        val defaultAttachment: ResourceLocation?,
+        val displayAttachment: ResourceLocation?,
+        val showIcon: Boolean,
+    )
+
+    fun resolveBuiltinAttachmentSpec(
+        snapshot: TACZRuntimeSnapshot,
+        gunId: ResourceLocation,
+        type: AttachmentType,
+    ): BuiltinAttachmentSpec? {
         val builtin = snapshot.guns[gunId]?.data?.raw?.jsonObject("builtin_attachments") ?: return null
-        val rawId = builtin.stringValue(type.serializedName) ?: return null
-        return runCatching { ResourceLocation(rawId) }.getOrNull()
+        val element = builtin.get(type.serializedName) ?: return null
+        return parseBuiltinAttachmentSpec(element)
+    }
+
+    /** 对齐上游 BuiltInAttachmentSerializer 三形态：字符串 / 数组 / 对象。 */
+    internal fun parseBuiltinAttachmentSpec(element: JsonElement): BuiltinAttachmentSpec? {
+        if (element.isJsonPrimitive && element.asJsonPrimitive.isString) {
+            val id = parseAttachmentId(element.asJsonPrimitive.asString) ?: return null
+            return BuiltinAttachmentSpec(listOf(id), null, id, false)
+        }
+        if (element.isJsonArray) {
+            val ids = element.asJsonArray.mapNotNull { parseAttachmentId(it) }
+            return BuiltinAttachmentSpec(ids, null, null, true)
+        }
+        if (element.isJsonObject) {
+            val obj = element.asJsonObject
+            val attachments = mutableListOf<ResourceLocation>()
+            val attachmentsElement = obj.get("attachments")
+            if (attachmentsElement != null) {
+                when {
+                    attachmentsElement.isJsonArray -> attachmentsElement.asJsonArray.forEach { item ->
+                        parseAttachmentId(item)?.let(attachments::add)
+                    }
+                    attachmentsElement.isJsonPrimitive && attachmentsElement.asJsonPrimitive.isString ->
+                        parseAttachmentId(attachmentsElement.asJsonPrimitive.asString)?.let(attachments::add)
+                    else -> return null
+                }
+            }
+            val defaultElement = if (obj.has("default_attached")) obj.get("default_attached") else obj.get("default")
+            val defaultAttachment = defaultElement?.let { parseAttachmentId(it) }
+            if (defaultAttachment != null && defaultAttachment !in attachments) {
+                attachments.add(defaultAttachment)
+            }
+            val displayAttachment = obj.get("display_attachment")?.let { parseAttachmentId(it) }
+            val showIcon = obj.get("show_icon")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+                ?.asJsonPrimitive?.asBoolean
+                ?: true
+            return BuiltinAttachmentSpec(attachments, defaultAttachment, displayAttachment, showIcon)
+        }
+        return null
+    }
+
+    private fun parseAttachmentId(element: JsonElement): ResourceLocation? {
+        if (!element.isJsonPrimitive || !element.asJsonPrimitive.isString) {
+            return null
+        }
+        return parseAttachmentId(element.asJsonPrimitive.asString)
+    }
+
+    private fun parseAttachmentId(raw: String): ResourceLocation? {
+        val value = raw.trim()
+        return value.takeIf(String::isNotBlank)?.let { runCatching { ResourceLocation(it) }.getOrNull() }
     }
 
     fun resolveGunIronZoom(snapshot: TACZRuntimeSnapshot, gunId: ResourceLocation): Float {

@@ -30,6 +30,7 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageRefitGun>()
         registerC2S<ClientMessageRefitGunCreative>()
         registerC2S<ClientMessageUnloadAttachment>()
+        registerC2S<ClientMessageInstallVirtualAttachment>()
         registerC2S<ClientMessageLaserColor>()
         registerC2S<ClientMessagePlayerShoot>()
         registerC2S<ClientMessagePlayerReload>()

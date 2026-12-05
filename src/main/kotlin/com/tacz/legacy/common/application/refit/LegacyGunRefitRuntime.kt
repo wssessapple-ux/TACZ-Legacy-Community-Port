@@ -9,6 +9,8 @@ import com.tacz.legacy.common.resource.TACZGunPackPresentation
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
 import com.tacz.legacy.common.resource.TACZGunPropertyResolver
 import net.minecraft.item.ItemStack
+import net.minecraft.nbt.NBTTagCompound
+import net.minecraft.util.ResourceLocation
 
 internal data class LegacyRefitInventorySlot(
     val slotIndex: Int,
@@ -35,6 +37,53 @@ internal data class LegacyAmmoRefundResult(
 )
 
 internal object LegacyGunRefitRuntime {
+    private const val VIRTUAL_OEM_TAG = "VirtualOemAttachment"
+
+    fun markVirtualOem(stack: ItemStack) {
+        val tag = stack.tagCompound ?: NBTTagCompound().also { stack.tagCompound = it }
+        tag.setBoolean(VIRTUAL_OEM_TAG, true)
+    }
+
+    fun isVirtualOem(stack: ItemStack): Boolean {
+        val tag = stack.tagCompound ?: return false
+        return tag.hasKey(VIRTUAL_OEM_TAG) && tag.getBoolean(VIRTUAL_OEM_TAG)
+    }
+
+    fun compatibleVirtualAttachments(
+        gunStack: ItemStack,
+        selectedType: AttachmentType,
+        inventoryAttachmentIds: Set<ResourceLocation>,
+    ): List<ItemStack> {
+        val gun = IGun.getIGunOrNull(gunStack) ?: return emptyList()
+        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val spec = TACZGunPackPresentation.resolveBuiltinAttachmentSpec(snapshot, gun.getGunId(gunStack), selectedType)
+            ?: return emptyList()
+        if (!spec.showIcon) return emptyList()
+
+        val equipped = gun.getAttachmentId(gunStack, selectedType)
+        return spec.attachments.distinct()
+            .filter { it != equipped && it != spec.displayAttachment && it !in inventoryAttachmentIds }
+            .sortedBy { snapshot.attachments[it]?.index?.sort ?: 0 }
+            .mapNotNull { virtualAttachment(gunStack, selectedType, it) }
+    }
+
+    fun virtualAttachment(gunStack: ItemStack, type: AttachmentType, id: ResourceLocation): ItemStack? {
+        val gun = IGun.getIGunOrNull(gunStack) ?: return null
+        if (!canOpenRefit(gunStack) || type == AttachmentType.NONE) return null
+        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val spec = TACZGunPackPresentation.resolveBuiltinAttachmentSpec(snapshot, gun.getGunId(gunStack), type)
+            ?: return null
+        if (id !in spec.attachments || gun.getAttachmentId(gunStack, type) == id) return null
+        val entry = snapshot.attachments[id] ?: return null
+        if (AttachmentType.fromSerializedName(entry.index.type) != type) return null
+
+        val stack = ItemStack(LegacyItems.ATTACHMENT)
+        LegacyItems.ATTACHMENT.setAttachmentId(stack, id)
+        if (!gun.allowAttachment(gunStack, stack)) return null
+        markVirtualOem(stack)
+        return stack
+    }
+
     fun canOpenRefit(gunStack: ItemStack): Boolean {
         if (gunStack.isEmpty) {
             return false
@@ -97,6 +146,10 @@ internal object LegacyGunRefitRuntime {
             return null
         }
         val iGun = IGun.getIGunOrNull(gunStack) ?: return null
+        // 配件锁定的枪不允许改装（客户端也会检查，但服务端必须再次校验）
+        if (iGun.hasAttachmentLock(gunStack)) {
+            return null
+        }
         val iAttachment = IAttachment.getIAttachmentOrNull(attachmentStack) ?: return null
         if (iAttachment.getType(attachmentStack) != expectedType) {
             return null
@@ -105,13 +158,18 @@ internal object LegacyGunRefitRuntime {
             return null
         }
         val previousAttachment = iGun.getAttachment(gunStack, expectedType)
+        // SUP-11：与上游 GunRefitTrigger 的 !ItemStack.matches 一致——装入完全相同的配件不算改装，
+        // 不触发进度也不消耗物品。
+        if (!previousAttachment.isEmpty && ItemStack.areItemStacksEqual(previousAttachment, attachmentStack)) {
+            return null
+        }
         val incomingId = iAttachment.getAttachmentId(attachmentStack)
-        iGun.installAttachment(gunStack, attachmentStack.copy())
+        iGun.installAttachment(gunStack, attachmentStack.copy().apply { count = 1 })
         if (iGun.getAttachmentId(gunStack, expectedType) != incomingId) {
             return null
         }
         return LegacyAttachmentSwapResult(
-            previousAttachment = previousAttachment,
+            previousAttachment = if (isVirtualOem(previousAttachment)) ItemStack.EMPTY else previousAttachment,
             requiresAmmoRefund = expectedType == AttachmentType.EXTENDED_MAG,
         )
     }
@@ -121,13 +179,16 @@ internal object LegacyGunRefitRuntime {
             return null
         }
         val iGun = IGun.getIGunOrNull(gunStack) ?: return null
+        if (iGun.hasAttachmentLock(gunStack)) {
+            return null
+        }
         val removed = iGun.getAttachment(gunStack, type)
         if (removed.isEmpty) {
             return null
         }
         iGun.unloadAttachment(gunStack, type)
         return LegacyAttachmentUnloadResult(
-            removedAttachment = removed,
+            removedAttachment = if (isVirtualOem(removed)) ItemStack.EMPTY else removed,
             requiresAmmoRefund = type == AttachmentType.EXTENDED_MAG,
         )
     }
