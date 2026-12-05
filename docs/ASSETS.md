@@ -59,7 +59,7 @@
 - 弹体 / 光束实体贴图：`textures/entity/basic_bullet*.png`、`beam*.png`。
 - 靶子 / 雕像 / 靶车：`models/block|item|bedrock/` 下的 `target*`、`statue*`、`target_minecart*` 及对应贴图。
 - 枪匠台 / 配件工作台：`gun_smith_table*`、`weapon_workbench*` 的模型、GUI 与贴图。
-- 弹药箱图标与模型：`ammo_box*`。
+- 弹药箱 / 弹药库模型几何与显示配置：`ammo_box*`、`ammo_storage*`（几何沿用上游）；其外观贴图已在 #362 全部替换为程序化原创，见 §3.2，不再沿用上游贴图。
 - 多语言基础翻译：`lang/**`。
 - 动画、粒子与动作适配数据：`animations/**`、`particles/**`、`player_animator/**`。
 
@@ -85,6 +85,7 @@
 | 防弹衣（Ballistic Vest） | `models/item/ballistic_vest.json` | `textures/item/ballistic_vest.png`；护甲层 `assets/minecraft/textures/models/armor/ballistic_vest_layer_1.png` | 胸甲槽一档 |
 | 破片手雷 / M67 | `models/bedrock/grenade.json`；`models/gltf/grenade.gltf`；`models/item/grenade.json`、`models/item/m67.json` | `textures/entity/grenade.png` | 含实体与合成配方 |
 | 创造栏标签图标 | `models/item/tab_icon.json` | `textures/item/tab_icon.png` | 投掷物 / 无人机专用创造栏 |
+| 弹药箱 / 弹药库换皮贴图（#362，程序化原创） | 模型几何沿用上游，未改 | `textures/block/ammo_storage.png`、`ammo_storage_gold.png`、`ammo_storage_diamond.png`（64×64）；`textures/item/ammo_box_empty.png`、`ammo_box_normal.png`、`ammo_box_filled.png`（32×32） | 由 `tools/gen_ammo_assets.ps1` 逐像素生成，未引用任何第三方或 AI 素材；铁=军绿铁灰、金=金棕、钻=青蓝；手持箱三态区分空 / 普通 / 满 |
 
 此外，上述物品的**原创名称、提示栏（tooltip）与操作提示文案**同样属于原创资产，对应语言文件中本项目新增的键（中英文见 `lang/zh_cn.*`、`lang/en_us.*`）。
 

@@ -40,3 +40,6 @@ releases/
 
 # local temporary preview artifact
 src/tab_icon_preview.png
+
+# ammo asset generator temporary preview (not shipped)
+tools/preview/
