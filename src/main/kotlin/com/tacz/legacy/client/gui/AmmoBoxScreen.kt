@@ -6,7 +6,6 @@ import com.tacz.legacy.client.foundation.TACZAsciiFontHelper
 import com.tacz.legacy.common.inventory.AmmoBoxContainer
 import com.tacz.legacy.common.resource.TACZGunPackPresentation
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
-import net.minecraft.client.gui.Gui
 import net.minecraft.client.gui.inventory.GuiContainer
 import net.minecraft.client.resources.I18n
 import net.minecraft.entity.player.InventoryPlayer
@@ -27,41 +26,34 @@ internal class AmmoBoxScreen(
 
     override fun drawGuiContainerBackgroundLayer(partialTicks: Float, mouseX: Int, mouseY: Int) {
         // 整幅纯色面板底（不再切贴图，避免背景贴不上 / 格子错位）。
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, PANEL)
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, TACZGuiStyle.PANEL)
 
         // 弹药槽
-        drawSlotCell(guiLeft + AmmoBoxContainer.AMMO_SLOT_X, guiTop + AmmoBoxContainer.AMMO_SLOT_Y)
+        TACZGuiStyle.drawSlotCell(
+            guiLeft + AmmoBoxContainer.AMMO_SLOT_X, guiTop + AmmoBoxContainer.AMMO_SLOT_Y,
+            AmmoBoxContainer.CELL,
+        )
         // 玩家背包 27 格
         for (row in 0 until 3) {
             for (col in 0 until 9) {
-                drawSlotCell(
+                TACZGuiStyle.drawSlotCell(
                     guiLeft + AmmoBoxContainer.INVENTORY_X + col * AmmoBoxContainer.SLOT_PITCH,
                     guiTop + AmmoBoxContainer.INVENTORY_Y + row * AmmoBoxContainer.SLOT_PITCH,
+                    AmmoBoxContainer.CELL,
                 )
             }
         }
         // 快捷栏 9 格
         for (col in 0 until 9) {
-            drawSlotCell(
+            TACZGuiStyle.drawSlotCell(
                 guiLeft + AmmoBoxContainer.INVENTORY_X + col * AmmoBoxContainer.SLOT_PITCH,
                 guiTop + AmmoBoxContainer.HOTBAR_Y,
+                AmmoBoxContainer.CELL,
             )
         }
 
         // 外边框：左上亮，右下暗
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 1, BORDER_LIGHT)
-        drawRect(guiLeft, guiTop, guiLeft + 1, guiTop + ySize, BORDER_LIGHT)
-        drawRect(guiLeft, guiTop + ySize - 1, guiLeft + xSize, guiTop + ySize, BORDER_DARK)
-        drawRect(guiLeft + xSize - 1, guiTop, guiLeft + xSize, guiTop + ySize, BORDER_DARK)
-    }
-
-    /** 画一个 18×18 槽格外框 + 16×16 内底；(x,y) 为内框左上。 */
-    private fun drawSlotCell(x: Int, y: Int) {
-        Gui.drawRect(x - 1, y - 1, x + AmmoBoxContainer.CELL + 1, y, BORDER_LIGHT)
-        Gui.drawRect(x - 1, y, x, y + AmmoBoxContainer.CELL, BORDER_LIGHT)
-        Gui.drawRect(x + AmmoBoxContainer.CELL, y, x + AmmoBoxContainer.CELL + 1, y + AmmoBoxContainer.CELL, BORDER_DARK)
-        Gui.drawRect(x - 1, y + AmmoBoxContainer.CELL, x + AmmoBoxContainer.CELL + 1, y + AmmoBoxContainer.CELL + 1, BORDER_DARK)
-        Gui.drawRect(x, y, x + AmmoBoxContainer.CELL, y + AmmoBoxContainer.CELL, CELL_FILL)
+        TACZGuiStyle.drawBorder(guiLeft, guiTop, xSize, ySize)
     }
 
     override fun drawGuiContainerForegroundLayer(mouseX: Int, mouseY: Int) {
@@ -125,10 +117,5 @@ internal class AmmoBoxScreen(
         const val COLOR_NORMAL = 0xFFFFFFFF.toInt()
         const val COLOR_FULL = 0xFF55FF55.toInt()
         const val COLOR_COPYRIGHT = 0xFF6A707C.toInt()
-
-        const val PANEL = 0xC01E1E1E.toInt()
-        const val CELL_FILL = 0xFF2A2D33.toInt()
-        const val BORDER_LIGHT = 0xFF454B57.toInt()
-        const val BORDER_DARK = 0xFF0E1013.toInt()
     }
 }

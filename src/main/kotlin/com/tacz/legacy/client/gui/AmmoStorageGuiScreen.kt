@@ -36,38 +36,39 @@ internal class AmmoStorageGuiScreen(
 
     override fun drawGuiContainerBackgroundLayer(partialTicks: Float, mouseX: Int, mouseY: Int) {
         // 整幅面板底
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, PANEL)
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, TACZGuiStyle.PANEL)
         // 标题条
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + TITLE_HEIGHT, TITLE_BAR)
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + TITLE_HEIGHT, TACZGuiStyle.TITLE_BAR)
         // 状态带
         drawRect(
             guiLeft, guiTop + TITLE_HEIGHT,
             guiLeft + xSize, guiTop + TITLE_HEIGHT + STATUS_HEIGHT,
-            STATUS_BAR,
+            TACZGuiStyle.STATUS_BAR,
         )
 
         // 库存 27 格（虚拟条目）
         for (row in 0 until STORAGE_ROWS) {
             for (col in 0 until STORAGE_COLUMNS) {
-                drawSlotCell(guiLeft + COL_X + col * SLOT_PITCH, guiTop + STORAGE_Y + row * SLOT_PITCH)
+                TACZGuiStyle.drawSlotCell(
+                    guiLeft + COL_X + col * SLOT_PITCH, guiTop + STORAGE_Y + row * SLOT_PITCH, CELL,
+                )
             }
         }
         // 玩家背包 27 格
         for (row in 0 until 3) {
             for (col in 0 until 9) {
-                drawSlotCell(guiLeft + COL_X + col * SLOT_PITCH, guiTop + INVENTORY_Y + row * SLOT_PITCH)
+                TACZGuiStyle.drawSlotCell(
+                    guiLeft + COL_X + col * SLOT_PITCH, guiTop + INVENTORY_Y + row * SLOT_PITCH, CELL,
+                )
             }
         }
         // 快捷栏 9 格
         for (col in 0 until 9) {
-            drawSlotCell(guiLeft + COL_X + col * SLOT_PITCH, guiTop + HOTBAR_Y)
+            TACZGuiStyle.drawSlotCell(guiLeft + COL_X + col * SLOT_PITCH, guiTop + HOTBAR_Y, CELL)
         }
 
         // 外边框：左上亮，右下暗
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 1, BORDER_LIGHT)
-        drawRect(guiLeft, guiTop, guiLeft + 1, guiTop + ySize, BORDER_LIGHT)
-        drawRect(guiLeft, guiTop + ySize - 1, guiLeft + xSize, guiTop + ySize, BORDER_DARK)
-        drawRect(guiLeft + xSize - 1, guiTop, guiLeft + xSize, guiTop + ySize, BORDER_DARK)
+        TACZGuiStyle.drawBorder(guiLeft, guiTop, xSize, ySize)
 
         renderCapacity()
 
@@ -96,15 +97,6 @@ internal class AmmoStorageGuiScreen(
             GlStateManager.enableLighting()
             GlStateManager.enableDepth()
         }
-    }
-
-    /** 画一个 18×18 槽格外框 + 16×16 内底；(x,y) 为内框左上。 */
-    private fun drawSlotCell(x: Int, y: Int) {
-        Gui.drawRect(x - 1, y - 1, x + CELL + 1, y, BORDER_LIGHT)
-        Gui.drawRect(x - 1, y, x, y + CELL, BORDER_LIGHT)
-        Gui.drawRect(x + CELL, y, x + CELL + 1, y + CELL, BORDER_DARK)
-        Gui.drawRect(x - 1, y + CELL, x + CELL + 1, y + CELL + 1, BORDER_DARK)
-        Gui.drawRect(x, y, x + CELL, y + CELL, CELL_FILL)
     }
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
@@ -261,12 +253,6 @@ internal class AmmoStorageGuiScreen(
         /** 底部留白：快捷栏底框到面板底边。 */
         private const val BOTTOM_PADDING = 8
 
-        private const val PANEL = 0xC01E1E1E.toInt()
-        private const val TITLE_BAR = 0xFF262A31.toInt()
-        private const val STATUS_BAR = 0xFF202329.toInt()
-        private const val CELL_FILL = 0xFF2A2D33.toInt()
-        private const val BORDER_LIGHT = 0xFF454B57.toInt()
-        private const val BORDER_DARK = 0xFF0E1013.toInt()
         private const val TEXT_NORMAL = 0xFFB0B4BC.toInt()
         private const val TEXT_FULL = 0xFFC45A48.toInt()
     }

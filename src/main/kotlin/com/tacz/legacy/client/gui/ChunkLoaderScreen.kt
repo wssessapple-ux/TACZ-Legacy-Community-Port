@@ -1,5 +1,6 @@
 package com.tacz.legacy.client.gui
 
+import com.tacz.legacy.client.foundation.TACZAsciiFontHelper
 import com.tacz.legacy.common.block.entity.ChunkLoaderTileEntity
 import com.tacz.legacy.common.inventory.ChunkLoaderContainer
 import com.tacz.legacy.common.network.TACZNetworkHandler
@@ -82,22 +83,20 @@ internal class ChunkLoaderScreen(
     override fun drawGuiContainerBackgroundLayer(partialTicks: Float, mouseX: Int, mouseY: Int) {
         GlStateManager.color(1f, 1f, 1f, 1f)
         // 整幅底色
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xC01E1E1E.toInt())
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, TACZGuiStyle.PANEL)
         // 顶部标题条
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 16, 0xFF262A31.toInt())
-        drawRect(guiLeft, guiTop + 16, guiLeft + xSize, guiTop + 17, 0xFF101216.toInt())
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 16, TACZGuiStyle.TITLE_BAR)
+        drawRect(guiLeft, guiTop + 16, guiLeft + xSize, guiTop + 17, TACZGuiStyle.TITLE_DIVIDER)
         // 内边框：左上亮边，右下暗边
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 1, 0xFF454B57.toInt())
-        drawRect(guiLeft, guiTop, guiLeft + 1, guiTop + ySize, 0xFF454B57.toInt())
-        drawRect(guiLeft, guiTop + ySize - 1, guiLeft + xSize, guiTop + ySize, 0xFF0E1013.toInt())
-        drawRect(guiLeft + xSize - 1, guiTop, guiLeft + xSize, guiTop + ySize, 0xFF0E1013.toInt())
+        TACZGuiStyle.drawBorder(guiLeft, guiTop, xSize, ySize)
     }
 
     override fun drawGuiContainerForegroundLayer(mouseX: Int, mouseY: Int) {
         val te = menu.tile
 
         // 标题
-        fontRenderer.drawStringWithShadow(
+        TACZAsciiFontHelper.drawStringWithShadow(
+            fontRenderer,
             I18n.format("block.tacz.chunk_loader"),
             10f,
             5f,
@@ -106,7 +105,8 @@ internal class ChunkLoaderScreen(
 
         // 加载范围
         val range = te?.range ?: ChunkLoaderTileEntity.DEFAULT_RANGE
-        fontRenderer.drawStringWithShadow(
+        TACZAsciiFontHelper.drawStringWithShadow(
+            fontRenderer,
             I18n.format("gui.tacz.chunk_loader.range", range, range),
             10f,
             23f,
@@ -120,11 +120,12 @@ internal class ChunkLoaderScreen(
         )
         val statusColor = if (active) 0xFF55FF55.toInt() else 0xFF8A8F98.toInt()
         drawRect(10, 34, 16, 40, statusColor)
-        fontRenderer.drawStringWithShadow(status, 22f, 33f, statusColor)
+        TACZAsciiFontHelper.drawStringWithShadow(fontRenderer, status, 22f, 33f, statusColor)
 
         // 拥有者
         val owner = te?.ownerName ?: "—"
-        fontRenderer.drawStringWithShadow(
+        TACZAsciiFontHelper.drawStringWithShadow(
+            fontRenderer,
             I18n.format("gui.tacz.chunk_loader.owner", owner),
             10f,
             46f,
@@ -135,7 +136,7 @@ internal class ChunkLoaderScreen(
         val posText = te?.getPos()?.let {
             I18n.format("gui.tacz.chunk_loader.pos", it.x, it.y, it.z)
         } ?: "—"
-        fontRenderer.drawStringWithShadow(posText, 10f, 59f, 0xFF9CA4B2.toInt())
+        TACZAsciiFontHelper.drawStringWithShadow(fontRenderer, posText, 10f, 59f, 0xFF9CA4B2.toInt())
 
         // 档位按钮：当前档禁用（高亮态），无权限全部禁用
         val access = hasAccess()
@@ -160,11 +161,11 @@ internal class ChunkLoaderScreen(
 
         // 底部版权署名（居中，暗灰）
         val copyright = I18n.format("gui.tacz.chunk_loader.copyright")
-        val copyrightWidth = fontRenderer.getStringWidth(copyright)
-        fontRenderer.drawStringWithShadow(
+        TACZAsciiFontHelper.drawCenteredStringWithShadow(
+            fontRenderer,
             copyright,
-            (xSize - copyrightWidth) / 2f,
-            106f,
+            xSize / 2,
+            106,
             0xFF6A707C.toInt(),
         )
     }
