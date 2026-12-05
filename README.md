@@ -424,6 +424,7 @@ gradlew.bat build
 
 本模组基于 KasumiNova / TaCZ Team 的《永恒枪械工坊：零 (TaCZ)》源码移植到 Minecraft 1.12.2，继承上游 **GPL-3.0**；本仓库的移植代码、修复与兼容层同样按 GPL-3.0 开源，完整协议见根目录 `LICENSE`。
 
+- **上游美术资源（CC BY-NC-ND 4.0）**：随上游 TaCZ 沿用的贴图、模型、动画、音效、图标等资产（含默认枪包内资源与 ASSETS.md §2.3 所列顶层资源），版权归上游 TaCZ Team，按 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) 共享：须署名、仅限非商业用途、不得演绎后再分发。**代码与美术资产分别授权**——GPL-3.0 只覆盖代码，不授予美术资源复用权；本移植未用于商业用途。协议原文：[GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.txt) · [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)；来源页 [Modrinth](https://modrinth.com/mod/timeless-and-classics-zero) / [CurseForge](https://www.curseforge.com/minecraft/mc-mods/timeless-and-classics-zero)。
 - **原创资产（版权保留）**：自杀式 / FPV 无人机、区块加载器、防弹衣、手雷等由维护者原创的模型、贴图、图标、界面、合成方案与文案，随模组按 GPL-3.0 分发，但不得剥离抠取单独搬运或商用、不得去除署名、不得冒充上游官方内容。
 - **第三方组件**：PlayerAnimator（MIT，编译期引用、不进产物 jar）、luaj / joml / commons-math3（shade 进 jar，各按原始协议），以及 MixinBooter、Forgelin、JEI 等运行期前置 / 软依赖，版权归各自作者。
 - **外部枪包**：游戏目录 `tacz/` 下玩家自行放入的枪包资源，版权归对应枪包作者，不在本仓库授权范围内。

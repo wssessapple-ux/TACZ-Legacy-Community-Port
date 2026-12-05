@@ -12,7 +12,8 @@
 
 | 类别 | 归属 | 协议 / 状态 | 典型位置 |
 | --- | --- | --- | --- |
-| 上游 TaCZ 移植代码与默认枪包 | KasumiNova / TaCZ Team | 继承 GPL-3.0 | `src/main/**`、`assets/tacz/custom/tacz_default_gun/**` |
+| 上游 TaCZ 移植代码 | TaCZ Team | 继承 GPL-3.0 | `src/main/**` |
+| 上游 TaCZ 美术资产（贴图 / 模型 / 动画 / 音效 / 图标） | TaCZ Team | **CC BY-NC-ND 4.0**（署名 / 非商业 / 禁演绎，见 §2.4） | 默认枪包 `assets/tacz/custom/tacz_default_gun/**`、§2.3 顶层资源 |
 | 维护者原创资产 | wssessapple-ux（本仓库维护者） | 随模组 GPL-3.0 分发，权利保留（见 §3.1） | 无人机 / 区块加载器 / 防弹衣 / 手雷等模型、贴图、图标、GUI、文案 |
 | 第三方代码库 | 各开源作者 | 各按其原始开源协议 | shade 进产物 jar、编译期引用、运行期模组（见 §4） |
 | 外部枪包资源 | 对应枪包作者 | **不在本仓库授权与承诺范围内** | 游戏目录 `tacz/` 下玩家自行放入的枪包 |
@@ -31,7 +32,7 @@
 
 ### 2.2 默认枪包 `tacz_default_gun`
 
-仓库内置的默认枪包位于 `assets/tacz/custom/tacz_default_gun/`，随上游 TaCZ 体系按 GPL-3.0 分发。规模（按文件类型统计）：
+仓库内置的默认枪包位于 `assets/tacz/custom/tacz_default_gun/`，随上游 TaCZ 体系分发；其中代码逻辑与数据 / 脚本（`.json` / `.lua`）继承 GPL-3.0，**美术资产（`.png` 贴图图标、`.ogg` 音效、模型与动画）按 CC BY-NC-ND 4.0**（见 §2.4）。规模（按文件类型统计）：
 
 | 类型 | 数量 | 内容 |
 | --- | --- | --- |
@@ -62,6 +63,23 @@
 - 弹药箱 / 弹药库模型几何与显示配置：`ammo_box*`、`ammo_storage*`（几何沿用上游）；其外观贴图已在 #362 全部替换为程序化原创，见 §3.2，不再沿用上游贴图。
 - 多语言基础翻译：`lang/**`。
 - 动画、粒子与动作适配数据：`animations/**`、`particles/**`、`player_animator/**`。
+
+### 2.4 代码与美术资产的授权边界
+
+上游 TaCZ 发布页（[Modrinth](https://modrinth.com/mod/timeless-and-classics-zero) / [CurseForge](https://www.curseforge.com/minecraft/mc-mods/timeless-and-classics-zero)）原文按两类分别授权：
+
+| 范围 | 协议 | 协议原文 |
+| --- | --- | --- |
+| 代码（源码、逻辑、脚本） | GPL-3.0 | https://www.gnu.org/licenses/gpl-3.0.txt |
+| 全部资产 assets（贴图、模型、动画、音效、图标等） | **CC BY-NC-ND 4.0** | https://creativecommons.org/licenses/by-nc-nd/4.0/ |
+
+要点：
+
+- GPL-3.0 只覆盖代码逻辑，**不自动授予美术资源的复用权**；代码可移植复用，美术资产须单独看其授权。
+- CC BY-NC-ND 三要素：**BY** 署名、**NC** 非商业用途、**ND** 禁止演绎——在原图上微调、改色、局部重绘后再分发也属于演绎，不被允许。
+- 沿用上游且**未改动**的美术资源，按 CC BY-NC-ND 共享：保留上游署名、仅限非商业、不做演绎。
+- 本移植未涉及任何商业 / 付费用途；#362 已将弹药箱 / 弹药库外观贴图替换为程序化原创，归属见 §3.2。
+- 上游署名：TaCZ Team（原 TaC 开发团队重组后重制）；真正上游源码仓为 `MCModderAnchor/TACZ`，其余同名仓库仅为衍生 fork / 参考版本。
 
 ---
 
