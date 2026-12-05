@@ -240,6 +240,9 @@ public final class GltfMeshParser {
 
     private static float[] readFloatAccessor(JsonArray accessorsArray, JsonArray bufferViewsArray,
                                              List<byte[]> buffers, int accessorIndex, int componentCount) {
+        if (accessorIndex < 0 || accessorIndex >= accessorsArray.size()) {
+            throw new IllegalArgumentException("glTF accessor index out of range: " + accessorIndex);
+        }
         JsonObject accessor = accessorsArray.get(accessorIndex).getAsJsonObject();
         if (accessor.has("sparse")) {
             throw new IllegalArgumentException("Sparse glTF accessors are not supported yet");
@@ -249,19 +252,23 @@ public final class GltfMeshParser {
             throw new IllegalArgumentException("Unsupported glTF float component type: " + componentType);
         }
         int count = accessor.get("count").getAsInt();
+        if (count < 0) {
+            throw new IllegalArgumentException("glTF accessor count must be >= 0");
+        }
         if (!accessor.has("bufferView")) {
             return new float[count * componentCount];
         }
 
-        JsonObject bufferView = bufferViewsArray.get(accessor.get("bufferView").getAsInt()).getAsJsonObject();
+        JsonObject bufferView = meshView(bufferViewsArray, buffers, accessor.get("bufferView").getAsInt());
         byte[] buffer = buffers.get(bufferView.get("buffer").getAsInt());
         int accessorOffset = optionalInt(accessor, "byteOffset", 0);
         int bufferViewOffset = optionalInt(bufferView, "byteOffset", 0);
-        int stride = optionalInt(bufferView, "byteStride", componentCount * 4);
         int elementSize = componentCount * 4;
+        int stride = optionalInt(bufferView, "byteStride", elementSize);
         if (stride < elementSize) {
             stride = elementSize;
         }
+        requireMeshRange(bufferView, bufferViewOffset, accessorOffset, count, stride, elementSize, buffer.length);
 
         ByteBuffer byteBuffer = ByteBuffer.wrap(buffer).order(ByteOrder.LITTLE_ENDIAN);
         float[] result = new float[count * componentCount];
@@ -276,9 +283,15 @@ public final class GltfMeshParser {
 
     private static int[] readIntAccessor(JsonArray accessorsArray, JsonArray bufferViewsArray,
                                           List<byte[]> buffers, int accessorIndex) {
+        if (accessorIndex < 0 || accessorIndex >= accessorsArray.size()) {
+            throw new IllegalArgumentException("glTF accessor index out of range: " + accessorIndex);
+        }
         JsonObject accessor = accessorsArray.get(accessorIndex).getAsJsonObject();
         int componentType = accessor.get("componentType").getAsInt();
         int count = accessor.get("count").getAsInt();
+        if (count < 0) {
+            throw new IllegalArgumentException("glTF accessor count must be >= 0");
+        }
         if (!accessor.has("bufferView")) {
             int[] fallback = new int[count];
             for (int i = 0; i < count; i++) {
@@ -287,7 +300,7 @@ public final class GltfMeshParser {
             return fallback;
         }
 
-        JsonObject bufferView = bufferViewsArray.get(accessor.get("bufferView").getAsInt()).getAsJsonObject();
+        JsonObject bufferView = meshView(bufferViewsArray, buffers, accessor.get("bufferView").getAsInt());
         byte[] buffer = buffers.get(bufferView.get("buffer").getAsInt());
         int accessorOffset = optionalInt(accessor, "byteOffset", 0);
         int bufferViewOffset = optionalInt(bufferView, "byteOffset", 0);
@@ -312,6 +325,7 @@ public final class GltfMeshParser {
         if (stride < bytesPerIndex) {
             stride = bytesPerIndex;
         }
+        requireMeshRange(bufferView, bufferViewOffset, accessorOffset, count, stride, bytesPerIndex, buffer.length);
 
         ByteBuffer byteBuffer = ByteBuffer.wrap(buffer).order(ByteOrder.LITTLE_ENDIAN);
         int[] result = new int[count];
@@ -330,6 +344,40 @@ public final class GltfMeshParser {
             }
         }
         return result;
+    }
+
+    /** Resolve a bufferView index with friendly range errors against its referenced buffer. */
+    private static JsonObject meshView(JsonArray bufferViewsArray, List<byte[]> buffers, int viewIndex) {
+        if (viewIndex < 0 || viewIndex >= bufferViewsArray.size()) {
+            throw new IllegalArgumentException("glTF accessor references missing bufferView: " + viewIndex);
+        }
+        JsonObject bufferView = bufferViewsArray.get(viewIndex).getAsJsonObject();
+        int bufferIndex = bufferView.get("buffer").getAsInt();
+        if (bufferIndex < 0 || bufferIndex >= buffers.size()) {
+            throw new IllegalArgumentException("glTF bufferView references missing buffer: " + bufferIndex);
+        }
+        return bufferView;
+    }
+
+    /** Validate accessor byte range against both the buffer and the bufferView byteLength. */
+    private static void requireMeshRange(JsonObject bufferView, int viewOffset, int accessorOffset,
+                                          int count, int stride, int elementSize, int bufferLength) {
+        if (viewOffset < 0 || accessorOffset < 0) {
+            throw new IllegalArgumentException("glTF accessor byteOffset must be >= 0");
+        }
+        if (count > 0) {
+            long lastEnd = (long) viewOffset + accessorOffset + (long) (count - 1) * stride + elementSize;
+            if (lastEnd > bufferLength) {
+                throw new IllegalArgumentException("glTF accessor reads past buffer end");
+            }
+            if (bufferView.has("byteLength")) {
+                int viewLength = bufferView.get("byteLength").getAsInt();
+                long viewEnd = (long) accessorOffset + (long) (count - 1) * stride + elementSize;
+                if (viewEnd > viewLength) {
+                    throw new IllegalArgumentException("glTF accessor reads past bufferView byteLength");
+                }
+            }
+        }
     }
 
     private static float[] concatFloat(List<float[]> parts, int totalLength) {
