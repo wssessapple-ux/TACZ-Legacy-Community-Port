@@ -19,9 +19,33 @@ internal object ScopeApertureMask {
     private val faultMarker = System.getProperty("tacz.scopeMaskFaultFile")?.let { java.io.File(it) }
     private var lastInjected = false
     private var reportedError = false
+    private val debug = java.lang.Boolean.getBoolean("tacz.scopeLensDebug")
+    private var lastReason = ""
+
+    private fun diag(reason: String, detail: String) {
+        if (!debug) return
+        if (reason == lastReason) return
+        lastReason = reason
+        org.apache.logging.log4j.LogManager.getLogger("tacz").info("[ScopeMaskDiag] reason={} {}", reason, detail)
+    }
+
+    /** 排空进入前残留的 GL 错误队列；返回排空前遇到的首个错误码（0 = 无残留）。 */
+    private fun drainErrors(): Int {
+        var pre = GL11.GL_NO_ERROR
+        while (true) {
+            val e = GL11.glGetError()
+            if (e == GL11.GL_NO_ERROR) break
+            if (pre == GL11.GL_NO_ERROR) pre = e
+        }
+        return pre
+    }
+
     private fun checkErrors(stage: String): Boolean {
         val error = GL11.glGetError()
         if (error == GL11.GL_NO_ERROR) return true
+        if (debug) {
+            org.apache.logging.log4j.LogManager.getLogger("tacz").info("[ScopeMaskDiag] check stage={} err=0x{}", stage, Integer.toHexString(error))
+        }
         if (!reportedError) {
             reportedError = true
             org.apache.logging.log4j.LogManager.getLogger("tacz").warn("[ScopeMask] Disabled invalid capture at {} (GL error {})", stage, error)
@@ -35,18 +59,37 @@ internal object ScopeApertureMask {
 
     fun capture(w: Int, h: Int) {
         valid = false
+        val preExisting = drainErrors()
+        if (debug && preExisting != GL11.GL_NO_ERROR) {
+            org.apache.logging.log4j.LogManager.getLogger("tacz").info("[ScopeMaskDiag] pre-existing err=0x{} w=$w h=$h", Integer.toHexString(preExisting))
+        }
         val fault = if (faultMarker?.isFile == true) faultMarker.readText().trim() else ""
         if (fault == "allocation") { width = 0; height = 0 }
-        if (!GLContext.getCapabilities().OpenGL30 || w <= 0 || h <= 0 || GL11.glGetInteger(GL11.GL_STENCIL_BITS) < 8) return
+        val caps = GLContext.getCapabilities()
+        if (!caps.OpenGL30 || w <= 0 || h <= 0) {
+            diag("caps", "gl30=${caps.OpenGL30} w=$w h=$h"); return
+        }
+        val stencilBits = GL11.glGetInteger(GL11.GL_STENCIL_BITS)
+        if (stencilBits < 8) { diag("stencil-bits", "bits=$stencilBits"); return }
         // Reject unsupported sources rather than resampling a stencil or using stale data.
         val viewport = org.lwjgl.BufferUtils.createIntBuffer(16)
         GL11.glGetInteger(GL11.GL_VIEWPORT, viewport)
-        if (viewport[0] != 0 || viewport[1] != 0 || viewport[2] != w || viewport[3] != h || GL11.glGetInteger(GL13.GL_SAMPLES) != 0) return
-        if (GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) == 0) return
-        if (GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) return
-        if (GL30.glGetFramebufferAttachmentParameteri(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE) != 24 ||
-            GL30.glGetFramebufferAttachmentParameteri(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_STENCIL_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE) != 8) return
-        if (!checkErrors("source")) return
+        val samples = GL11.glGetInteger(GL13.GL_SAMPLES)
+        if (viewport[0] != 0 || viewport[1] != 0 || viewport[2] != w || viewport[3] != h || samples != 0) {
+            diag("viewport-samples", "vp=${viewport[0]},${viewport[1]},${viewport[2]},${viewport[3]} samples=$samples w=$w h=$h"); return
+        }
+        val drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
+        if (drawFbo == 0) { diag("no-fbo", "drawFbo=0"); return }
+        val status = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER)
+        if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
+            diag("fbo-incomplete", "status=0x${Integer.toHexString(status)} drawFbo=$drawFbo"); return
+        }
+        val depthSize = GL30.glGetFramebufferAttachmentParameteri(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE)
+        val stencilSize = GL30.glGetFramebufferAttachmentParameteri(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_STENCIL_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE)
+        if (depthSize != 24 || stencilSize != 8) {
+            diag("attachment-size", "depth=$depthSize stencil=$stencilSize"); return
+        }
+        if (!checkErrors("source")) { diag("gl-error-source", "after-gates"); return }
         val oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
         val oldDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
         val oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)
@@ -84,6 +127,8 @@ internal object ScopeApertureMask {
                 GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_STENCIL_ATTACHMENT, GL30.GL_RENDERBUFFER, stencil)
                 // Publish allocation dimensions only after GL and framebuffer validation.
                 if (!checkErrors("allocate") || GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+                    val st = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER)
+                    diag("allocate-failed", "status=0x${Integer.toHexString(st)}")
                     width = 0; height = 0
                     return
                 }
@@ -91,7 +136,9 @@ internal object ScopeApertureMask {
             }
             GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0)
             GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0)
-            if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) return
+            if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+                diag("self-fbo-incomplete", "status=0x${Integer.toHexString(GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER))}"); return
+            }
             GL11.glDisable(GL11.GL_SCISSOR_TEST)
             GL11.glColorMask(true, true, true, true)
             GL11.glStencilMask(0xFF)
@@ -149,6 +196,7 @@ internal object ScopeApertureMask {
             GL11.glVertex2f(1f, 1f); GL11.glVertex2f(-1f, 1f)
             GL11.glEnd()
             valid = checkErrors("mask-draw")
+            if (valid) diag("valid-ok", "")
         } finally {
             if (modelview) { GL11.glMatrixMode(GL11.GL_MODELVIEW); GL11.glPopMatrix() }
             if (projection) { GL11.glMatrixMode(GL11.GL_PROJECTION); GL11.glPopMatrix() }

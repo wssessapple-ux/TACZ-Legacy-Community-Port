@@ -168,9 +168,17 @@ internal object LegacyScopeLensRenderer {
     /** Mask 孔位截图钩子：附件 fan 渲染末尾、stencil 仍在时抓真实遮罩。 */
     @JvmStatic
     fun captureStencilAperture() {
-        if (!lensPassEnabled() || !hasCapture) return
+        if (!lensPassEnabled()) { hookDiag("gate-disabled"); return }
+        if (!hasCapture) { hookDiag("no-ocular"); return }
         val mc = Minecraft.getMinecraft() ?: return
         ScopeApertureMask.capture(mc.displayWidth, mc.displayHeight)
+    }
+
+    private var lastHookReason = ""
+    private fun hookDiag(reason: String) {
+        if (!debugLens || reason == lastHookReason) return
+        lastHookReason = reason
+        LogManager.getLogger(MARKER_LOGGER).info("[ScopeHook] aperture {}", reason)
     }
 
     // ---- 帧生命周期 ----

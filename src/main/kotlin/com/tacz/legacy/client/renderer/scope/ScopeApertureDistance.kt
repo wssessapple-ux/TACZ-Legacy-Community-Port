@@ -42,6 +42,8 @@ internal object ScopeApertureDistance {
 
     fun generate(mask: Int, screenW: Int, screenH: Int, x: Int, y: Int, w: Int, h: Int) {
         beginFrame()
+        // 排空进入前残留的错误位，避免上一帧遗留错误被误判为本阶段失败。
+        while (GL11.glGetError() != GL11.GL_NO_ERROR) { }
         val layout = ScopeContourLayout.create(screenW, screenH, x, y, w, h) ?: return
         if (!GLContext.getCapabilities().OpenGL30 || mask <= 0) return
         if (!checked("entry") || !GL11.glIsTexture(mask)) return
@@ -53,8 +55,9 @@ internal object ScopeApertureDistance {
         val oldSrgb = GL11.glIsEnabled(GL30.GL_FRAMEBUFFER_SRGB)
         val oldUnpack = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING)
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS)
-        if (!checked("push-state")) return
+        val pushOk = checked("push-state")
         try {
+            if (!pushOk) return
             GL13.glActiveTexture(GL13.GL_TEXTURE0)
             GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0)
             // No Minecraft state-cache calls: restore every raw state on exit.
