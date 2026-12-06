@@ -131,8 +131,21 @@ class LuaAccessorTest {
     }
 
     @Test
-    fun `raw tag and reflection entry are not reachable from lua`() {
-        val accessor = LuaNbtAccessor(NBTTagCompound())
+    fun `nil primitive argument falls back to default instead of throwing`() {
+        val tag = NBTTagCompound()
+        val g = luaGlobals(LuaNbtAccessor(tag))
+
+        // int 形参收到 nil 回落 0、boolean 形参收到 nil 回落 false，对齐原生 LuaJ 桥；
+        // 脚本漏传轨道/参数时不应抛致命 LuaError 崩客户端。
+        g.load("nbt:putInt('a', nil)").call()
+        g.load("nbt:putBoolean('b', nil)").call()
+
+        assertEquals(0, tag.getInteger("a"))
+        assertFalse(tag.getBoolean("b"))
+    }
+
+    @Test
+    fun `raw tag and reflection entry are not reachable from lua`() {        val accessor = LuaNbtAccessor(NBTTagCompound())
         val userdata = LuaSafeCoerce.coerce(accessor)
         assertTrue("internal rawTag 不应按常规名暴露", userdata.get("rawTag").isnil())
         assertTrue(userdata.get("getClass").isnil())

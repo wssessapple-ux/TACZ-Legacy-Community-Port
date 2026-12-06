@@ -152,6 +152,11 @@ internal object LuaSafeCoerce {
 
     /** 单个实参转换；类型不兼容抛 [LuaError] 以尝试下一个重载。 */
     private fun coerceOne(method: Method, index: Int, value: LuaValue, target: Class<*>): Any? {
+        // 对齐原生 LuaJ 桥：nil 传基本类型回落默认值（0 / false），传对象为 null。
+        // 脚本漏传轨道/参数时不应把整局客户端崩掉；nil 本身不携带对象引用，不放宽反射安全面。
+        if (value.isnil() && target.isPrimitive) {
+            return primitiveDefault(target)
+        }
         if (!isLuaCompatible(value, target)) {
             throw LuaError(
                 "bad argument #${index + 1} to '${method.name}': " +
@@ -175,6 +180,19 @@ internal object LuaSafeCoerce {
         return coerced
     }
 
+    /** 基本类型形参收到 nil 时的回落默认值，与原生 LuaJ 桥（Numeric/Bool coercion）一致。 */
+    private fun primitiveDefault(target: Class<*>): Any? = when (target) {
+        Boolean::class.javaPrimitiveType -> false
+        Char::class.javaPrimitiveType -> 0.toChar()
+        Byte::class.javaPrimitiveType -> 0.toByte()
+        Short::class.javaPrimitiveType -> 0.toShort()
+        Int::class.javaPrimitiveType -> 0
+        Long::class.javaPrimitiveType -> 0L
+        Float::class.javaPrimitiveType -> 0f
+        Double::class.javaPrimitiveType -> 0.0
+        else -> null
+    }
+
     /**
      * Lua 值类型与 Java 形参类型的兼容性预检。
      *
@@ -182,8 +200,9 @@ internal object LuaSafeCoerce {
      * 静默得到 0、传给布尔形参得到 false，因此不能单靠转换失败来排除重载。
      */
     private fun isLuaCompatible(value: LuaValue, target: Class<*>): Boolean {
+        // nil 对齐原生 LuaJ 桥：基本类型回落默认值（见 primitiveDefault），对象形参为 null。
         if (value.isnil()) {
-            return !target.isPrimitive
+            return true
         }
         val type = if (target.isPrimitive) boxedType(target) else target
         return when {

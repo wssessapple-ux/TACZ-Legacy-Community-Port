@@ -18,6 +18,9 @@ local function increment(obj)
     return obj.value - 1
 end
 
+local FIRE_MODE_TRACK = increment(static_track_top)
+local SWITCH_MODE_TRACK = increment(static_track_top)
+
 -- 检查当前是否还有弹药
 local function isNoAmmo(context)
     -- 这里同时检查了枪管和弹匣
