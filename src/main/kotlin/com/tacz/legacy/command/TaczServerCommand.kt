@@ -84,7 +84,9 @@ internal object TaczServerCommand : CommandBase() {
     private fun handleReload(sender: ICommandSender): Unit {
         val startedAt = System.nanoTime()
         LegacyConfigManager.reloadAll()
-        val exportResult = LegacyConfigManager.getGameDirectory()?.let(DefaultGunPackExporter::exportIfNeeded)
+        // reload 只在默认包缺失/残缺时才重装；已存在则刷新注册资源与快照，
+        // 避免每次 reload 都整包解包并留一份全量备份（对齐 ensureInstalled 语义）。
+        val exportResult = LegacyConfigManager.getGameDirectory()?.let(DefaultGunPackExporter::ensureInstalled)
         val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000.0
         sender.sendMessage(TextComponentTranslation("commands.tacz.reload.success", String.format(Locale.ROOT, "%.3f", elapsedMs)))
         if (exportResult?.skipped == true) {
