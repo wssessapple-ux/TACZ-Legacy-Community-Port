@@ -54,6 +54,12 @@ internal object TACZOpenALSoundEngine {
     @Volatile
     private var openAlUnavailableLogged: Boolean = false
 
+    /** å£°æºåˆ†é…è¿ç»­å¤±è´¥æ¬¡æ•°ï¼›æˆåŠŸæ’­æ”¾ä¸€æ¬¡å³æ¸…é›¶ï¼Œè¾¾åˆ°é˜ˆå€¼åˆ¤å®šç›´è¿åç«¯å¤±æ•ˆã€‚ */
+    @Volatile
+    private var sourceFailStreak: Int = 0
+
+    private const val SOURCE_FAIL_STREAK_THRESHOLD: Int = 3
+
     @JvmStatic
     fun reload(packSources: List<File>, manifest: TACZAudioManifest) {
         clear()
@@ -113,15 +119,16 @@ internal object TACZOpenALSoundEngine {
         cleanupFinishedSources()
         trimOldestSourceIfNeeded()
 
-        // ·ÖÅäÒôÔ´Í¨µÀ¡£OpenAL Í¨µÀºÄ¾¡Ê± alGenSources »áÊ§°Ü£¬
-        // ÕâÀïÏÈÇåÀíÒÑ²¥Íê/×îÀÏµÄÉùÔ´ÔÙÖØÊÔ£¬È·±£µ±Ç°Ç¹ÉùÒ»¶¨ÄÜÏì¡£
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô´Í¨ï¿½ï¿½ï¿½ï¿½OpenAL Í¨ï¿½ï¿½ï¿½Ä¾ï¿½Ê± alGenSources ï¿½ï¿½Ê§ï¿½Ü£ï¿½
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ²ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½Ïµï¿½ï¿½ï¿½Ô´ï¿½ï¿½ï¿½ï¿½ï¿½Ô£ï¿½È·ï¿½ï¿½ï¿½ï¿½Ç°Ç¹ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ì¡£
         val sourceId = allocateSourceGuaranteed()
         if (sourceId == 0) {
             TACZLegacy.logger.warn(MARKER, "OpenAL source allocation failed after cleanup for {}", soundId)
+            registerSourceFailure()
             return null
         }
 
-        return runCatching {
+        val handle = runCatching {
             AL10.alSourcei(sourceId, AL10.AL_BUFFER, bufferId)
             AL10.alSourcef(sourceId, AL10.AL_GAIN, volume.coerceIn(0f, 1f))
             AL10.alSourcef(sourceId, AL10.AL_PITCH, pitch.coerceIn(0.5f, 2f))
@@ -150,7 +157,20 @@ internal object TACZOpenALSoundEngine {
             TACZOpenALSoundHandle(soundId, sourceId)
         }.getOrElse {
             runCatching { AL10.alDeleteSources(sourceId) }
+            registerSourceFailure()
             null
+        }
+
+        if (handle != null) {
+            sourceFailStreak = 0
+        }
+        return handle
+    }
+
+    private fun registerSourceFailure() {
+        sourceFailStreak += 1
+        if (sourceFailStreak >= SOURCE_FAIL_STREAK_THRESHOLD) {
+            TACZAudioRuntime.markDirectBackendFailed("openal-source-allocation-failing")
         }
     }
 
@@ -293,7 +313,8 @@ internal object TACZOpenALSoundEngine {
 
     private fun executeReload(packSources: List<File>, descriptors: List<TACZAudioAssetDescriptor>) {
         var loaded = 0
-        var failed = 0
+        var decodeFailed = 0
+        var alBufferFailed = 0
         descriptors.forEach { descriptor ->
             val soundId = descriptor.soundId
             val assetLocation = descriptor.assetLocation ?: return@forEach
@@ -304,24 +325,31 @@ internal object TACZOpenALSoundEngine {
                 GunPackAssetLocator.openResource(packSources, assetLocation)?.use(::decodeOggToPcm)
             }.getOrNull()
             if (pcm == null) {
-                failed += 1
+                decodeFailed += 1
                 return@forEach
             }
             val bufferId = createOpenAlBuffer(pcm)
             if (bufferId == null) {
-                failed += 1
+                alBufferFailed += 1
                 return@forEach
             }
             soundBuffers[soundId] = bufferId
             loaded += 1
         }
+        val failed = decodeFailed + alBufferFailed
         TACZLegacy.logger.info(
             MARKER,
-            "OpenAL direct audio ready: loaded={} failed={} totalBuffers={}",
+            "OpenAL direct audio ready: loaded={} failed={} (decode={}, al-buffer={}) totalBuffers={}",
             loaded,
             failed,
+            decodeFailed,
+            alBufferFailed,
             soundBuffers.size,
         )
+        // è§£ç éƒ½è¿‡äº†ã€ä½†ç¼“å†²åœ¨ OpenAL å±‚å…¨éƒ¨åˆ›å»ºå¤±è´¥ï¼šåˆ¤å®šç›´è¿åç«¯åœ¨æœ¬ç¯å¢ƒä¸å¯ç”¨ï¼Œäº¤ç”±è¿è¡Œæ—¶é™çº§ã€‚
+        if (alBufferFailed > 0 && loaded == 0) {
+            TACZAudioRuntime.markDirectBackendFailed("all-openal-buffers-failed")
+        }
     }
 
     private fun createOpenAlBuffer(pcm: PcmData): Int? {
@@ -356,9 +384,9 @@ internal object TACZOpenALSoundEngine {
     }
 
     /**
-     * ·ÖÅäÒ»¸ö OpenAL ÒôÔ´Í¨µÀ¡£Èç¹ûÉè±¸Í¨µÀºÄ¾¡£¨alGenSources ±¨´í£©£¬
-     * Öğ´ÎÇ¿ÖÆÊÍ·Å×Ô¼º¹ÜÀíµÄ×îÀÏÉùÔ´²¢ÖØÊÔ£¬Ö±µ½³É¹¦»òÈ·ÊµÎŞÔ´¿ÉÊÍ·Å¡£
-     * ±£Ö¤µ±Ç°×îÖØÒªµÄÇ¹ÉùÓÅÏÈ»ñµÃÍ¨µÀ£¬¶ø²»ÊÇ±»¾²Ä¬¶ªÆú¡£
+     * ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ OpenAL ï¿½ï¿½Ô´Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½è±¸Í¨ï¿½ï¿½ï¿½Ä¾ï¿½ï¿½ï¿½alGenSources ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+     * ï¿½ï¿½ï¿½Ç¿ï¿½ï¿½ï¿½Í·ï¿½ï¿½Ô¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô´ï¿½ï¿½ï¿½ï¿½ï¿½Ô£ï¿½Ö±ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½È·Êµï¿½ï¿½Ô´ï¿½ï¿½ï¿½Í·Å¡ï¿½
+     * ï¿½ï¿½Ö¤ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½Ç¹ï¿½ï¿½ï¿½ï¿½ï¿½È»ï¿½ï¿½Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç±ï¿½ï¿½ï¿½Ä¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
      */
     private fun allocateSourceGuaranteed(): Int {
         while (true) {
@@ -368,14 +396,14 @@ internal object TACZOpenALSoundEngine {
                 return sourceId
             }
             if (sourceId != 0) {
-                // ¸ö±ğÇı¶¯»á·µ»Ø·Ç 0 µ«Í¬Ê±ÉèÖÃ´íÎó±êÖ¾£¬ÕâÀï¶µµ×·ÀÔ´Ğ¹Â©
+                // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½á·µï¿½Ø·ï¿½ 0 ï¿½ï¿½Í¬Ê±ï¿½ï¿½ï¿½Ã´ï¿½ï¿½ï¿½ï¿½Ö¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¶µï¿½×·ï¿½Ô´Ğ¹Â©
                 runCatching { AL10.alDeleteSources(sourceId) }
             }
-            // ÏÈÇåµôÒÑ²¥·ÅÍêµÄÉùÔ´£¬ÔÙÇ¿ÖÆÊÍ·Å×îÀÏµÄÒ»¸ö
+            // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô´ï¿½ï¿½ï¿½ï¿½Ç¿ï¿½ï¿½ï¿½Í·ï¿½ï¿½ï¿½ï¿½Ïµï¿½Ò»ï¿½ï¿½
             cleanupFinishedSources()
             val oldest = activeSources.firstOrNull()
             if (oldest == null) {
-                // ÒÑÃ»ÓĞ×Ô¼º¹ÜÀíµÄÔ´¿ÉÊÍ·Å£¬×ö×îºóÒ»´Î³¢ÊÔ
+                // ï¿½ï¿½Ã»ï¿½ï¿½ï¿½Ô¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô´ï¿½ï¿½ï¿½Í·Å£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½Î³ï¿½ï¿½ï¿½
                 AL10.alGetError()
                 val lastChance = AL10.alGenSources()
                 return if (AL10.alGetError() == AL10.AL_NO_ERROR) lastChance else 0
@@ -407,11 +435,14 @@ internal object TACZOpenALSoundEngine {
             true
         } catch (_: UnsatisfiedLinkError) {
             logOpenAlUnavailableOnce()
+            TACZAudioRuntime.markDirectBackendFailed("openal-native-library-missing")
             false
         } catch (_: NoClassDefFoundError) {
             logOpenAlUnavailableOnce()
+            TACZAudioRuntime.markDirectBackendFailed("openal-native-binding-missing")
             false
         } catch (_: IllegalStateException) {
+            // å¤šä¸º OpenAL context å°šæœªç»‘å®šåˆ°å½“å‰çº¿ç¨‹ï¼Œå¯åŠ¨æ—¶åºé—®é¢˜ï¼›ä¿æŒå¯é‡è¯•ï¼Œä¸å½“ä½œæ°¸ä¹…å¤±è´¥ã€‚
             logOpenAlUnavailableOnce()
             false
         }

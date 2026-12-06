@@ -27,6 +27,14 @@ internal object TACZAudioRuntime {
     @Volatile
     private var manifest: TACZAudioManifest = TACZAudioManifest(emptyMap())
 
+    /**
+     * 直连 OpenAL 后端在本会话内被判定不可用后粘性降级到 vanilla 音效系统。
+     * 仅当后端未被系统属性显式指定为 direct-openal 时才允许自动降级；
+     * 显式强制直连（排障用）保持原样，不回退。
+     */
+    @Volatile
+    private var directBackendDegraded: Boolean = false
+
     @Volatile
     private var legacyResourceResolverForTesting: ((ResourceLocation) -> Boolean)? = null
 
@@ -45,7 +53,7 @@ internal object TACZAudioRuntime {
             recentSubmissions.clear()
         }
         focusedSmokeRequestKeys.clear()
-        when (resolveBackendMode()) {
+        when (resolveEffectiveBackendMode()) {
             TACZAudioBackendMode.DIRECT_OPENAL -> TACZOpenALSoundEngine.reload(packSources, manifest)
             else -> TACZOpenALSoundEngine.clear()
         }
@@ -56,6 +64,7 @@ internal object TACZAudioRuntime {
     fun clear() {
         TACZOpenALSoundEngine.clear()
         manifest = TACZAudioManifest(emptyMap())
+        directBackendDegraded = false
         synchronized(recentSubmissions) {
             recentSubmissions.clear()
         }
@@ -71,7 +80,8 @@ internal object TACZAudioRuntime {
     }
 
     @JvmStatic
-    fun shouldUseLegacyMinecraftBridge(): Boolean = resolveBackendMode() == TACZAudioBackendMode.VANILLA_MINECRAFT
+    fun shouldUseLegacyMinecraftBridge(): Boolean =
+        resolveEffectiveBackendMode() == TACZAudioBackendMode.VANILLA_MINECRAFT
 
     @JvmStatic
     fun play(
@@ -83,7 +93,7 @@ internal object TACZAudioRuntime {
         origin: TACZAudioRequestOrigin,
         legacyBackend: GunSoundPlayManager.SoundPlaybackBackend,
     ): TACZClientSoundHandle? {
-        val backendMode = resolveBackendMode()
+        val backendMode = resolveEffectiveBackendMode()
         val descriptor = manifest.entries[soundId]
         return when (backendMode) {
             TACZAudioBackendMode.DIRECT_OPENAL -> {
@@ -185,6 +195,49 @@ internal object TACZAudioRuntime {
     private fun resolveBackendMode(): TACZAudioBackendMode =
         TACZAudioBackendMode.fromProperty(System.getProperty(BACKEND_PROPERTY))
 
+    /** 后端是否由系统属性显式指定（含无法识别的取值）；未设置/空白视为默认。 */
+    private fun directBackendExplicitlyConfigured(): Boolean =
+        !System.getProperty(BACKEND_PROPERTY).isNullOrBlank()
+
+    private fun resolveEffectiveBackendMode(): TACZAudioBackendMode {
+        val configured = resolveBackendMode()
+        if (configured == TACZAudioBackendMode.DIRECT_OPENAL &&
+            !directBackendExplicitlyConfigured() &&
+            directBackendDegraded
+        ) {
+            return TACZAudioBackendMode.VANILLA_MINECRAFT
+        }
+        return configured
+    }
+
+    @JvmStatic
+    fun isDirectBackendDegraded(): Boolean = directBackendDegraded
+
+    /**
+     * 直连 OpenAL 后端上报一次确定性失败。未被显式强制时，本会话粘性降级到 vanilla 音效系统；
+     * 显式指定直连（排障用途）则保留直连，仅记录日志不回退。
+     */
+    @JvmStatic
+    fun markDirectBackendFailed(reason: String) {
+        if (directBackendExplicitlyConfigured()) {
+            TACZLegacy.logger.warn(
+                MARKER,
+                "Direct OpenAL backend reported failure (reason={}); staying on direct backend as configured",
+                reason,
+            )
+            return
+        }
+        if (directBackendDegraded) {
+            return
+        }
+        directBackendDegraded = true
+        TACZLegacy.logger.warn(
+            MARKER,
+            "Direct OpenAL backend failed (reason={}); falling back to the vanilla Minecraft sound system for this session",
+            reason,
+        )
+    }
+
     private fun evaluateVanillaBackendGate(
         soundId: ResourceLocation,
         descriptor: TACZAudioAssetDescriptor?,
@@ -251,7 +304,7 @@ internal object TACZAudioRuntime {
         System.getProperty(FOCUSED_SMOKE_PROPERTY, "false").toBoolean()
 
     private fun logManifestSummary(snapshot: TACZAudioManifest) {
-        val backendMode = resolveBackendMode()
+        val backendMode = resolveEffectiveBackendMode()
         TACZLegacy.logger.info(
             MARKER,
             "Audio manifest ready: {} sounds (supported={}, incompatible={}, missing={}), backend={}",

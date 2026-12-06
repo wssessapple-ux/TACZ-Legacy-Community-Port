@@ -174,6 +174,52 @@ class TACZAudioRuntimeTest {
         assertTrue(submission.notes?.contains("example:sounds/missing/test.ogg") == true)
     }
 
+    @Test
+    fun `direct backend failure degrades to vanilla bridge for the session`() {
+        // 不设置 tacz.audio.backend：默认直连，允许自动降级。
+        val root = Files.createTempDirectory("tacz-audio-runtime-degrade")
+        val assetPath = root.resolve("assets/example/tacz_sounds/weapons/test.ogg")
+        Files.createDirectories(assetPath.parent)
+        copyRealVorbisOgg(assetPath)
+
+        val soundId = ResourceLocation("example", "weapons/test")
+        TACZAudioRuntime.reload(
+            listOf(root.toFile()),
+            mapOf(soundId to setOf(TACZAudioReference(sourceType = "animation-keyframe", key = "shoot"))),
+        )
+
+        // headless 单测环境没有真实 OpenAL，reload 预加载缓冲时可能已自动触发降级；
+        // 这里只验证标记置位后，生效后端切到 vanilla 且 legacy 回调被调用。
+        TACZAudioRuntime.markDirectBackendFailed("test-failure")
+        assertTrue(TACZAudioRuntime.isDirectBackendDegraded())
+        assertTrue(TACZAudioRuntime.shouldUseLegacyMinecraftBridge())
+
+        var legacyCalled = false
+        TACZAudioRuntime.play(
+            entity = null,
+            soundId = soundId,
+            volume = 1f,
+            pitch = 1f,
+            distance = 16,
+            origin = TACZAudioRequestOrigin.ANIMATION,
+            legacyBackend = GunSoundPlayManager.SoundPlaybackBackend { _, _, _, _, _, _ ->
+                legacyCalled = true
+                null
+            },
+        )
+
+        assertTrue(legacyCalled)
+        val submission = TACZAudioRuntime.getRecentSubmissions().single()
+        assertEquals(TACZAudioBackendMode.VANILLA_MINECRAFT, submission.backendMode)
+    }
+
+    @Test
+    fun `explicit direct backend stays on direct when it reports failure`() {
+        System.setProperty("tacz.audio.backend", "direct-openal")
+        TACZAudioRuntime.markDirectBackendFailed("test-failure")
+        assertFalse(TACZAudioRuntime.isDirectBackendDegraded())
+    }
+
     private fun createIdentificationOnlyVorbisOgg(sampleRate: Int, channels: Int): ByteArray {
         val identificationPacket = ByteArray(30)
         identificationPacket[0] = 1
