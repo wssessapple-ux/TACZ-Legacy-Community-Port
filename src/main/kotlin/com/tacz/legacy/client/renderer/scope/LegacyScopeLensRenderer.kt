@@ -1,10 +1,17 @@
 package com.tacz.legacy.client.renderer.scope
 
+import com.tacz.legacy.api.entity.IGunOperator
+import com.tacz.legacy.api.item.IAttachment
+import com.tacz.legacy.api.item.IGun
+import com.tacz.legacy.api.item.attachment.AttachmentType
+import com.tacz.legacy.client.resource.TACZClientAssetManager
 import com.tacz.legacy.client.resource.pojo.display.attachment.ScopeLensConfig
 import com.tacz.legacy.client.resource.pojo.display.attachment.ScopeVisionMode
 import com.tacz.legacy.common.config.LegacyConfigManager
+import com.tacz.legacy.common.item.LegacyVariantHelper
 import com.tacz.legacy.util.ColorHex
 import net.minecraft.client.Minecraft
+import net.minecraft.client.entity.EntityPlayerSP
 import net.minecraft.client.renderer.GlStateManager
 import net.minecraft.client.renderer.Tessellator
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats
@@ -15,18 +22,23 @@ import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL12
 import org.lwjgl.opengl.GL13
 import org.lwjgl.opengl.GL20
+import org.lwjgl.opengl.GL30
+import org.lwjgl.opengl.GLContext
 import org.apache.logging.log4j.LogManager
 
 /**
- * 瞄具镜片屏幕空间主 pass（#333 档2-B）。
+ * 瞄具镜片屏幕空间主 pass（#333 档2-B / 完整档）。
  *
- * <p>链路：附件渲染时记录目镜几何与配置（capture）→ 帧末 Pre(ALL) 消费：把主帧颜色
- * copy 进一张快照纹理，再用 GLSL120 镜片 shader 逐目镜画畸变 / 色差 / 边缘柔化 / 暗角 /
- * 染色 / 夜视 / 热成像伪彩，写回主帧。
+ * <p>链路：附件渲染时记录目镜几何与配置（capture）→ 帧末 Pre(ALL) 消费：
+ * <ul>
+ *   <li>{@link ScopeApertureMask}：从真实 stencil blit 出精确孔位遮罩（可见交集 + 完整轮廓）；</li>
+ *   <li>{@link ScopeApertureDistance}：单目镜时由完整轮廓生成 JFA+1 轮廓距离场；</li>
+ *   <li>{@link ScopeThermalMask}：RenderWorldLast 按世界深度光栅化热源 AABB；</li>
+ *   <li>主帧快照进纹理，GLSL120 镜片 shader 逐目镜写回主帧。</li>
+ * </ul>
  *
- * <p>本档位裁剪：孔位 Mask / JFA 轮廓距离场 / 热源实体遮罩三个自建 FBO 子系统尚未移植，
- * 对应采样槽绑 0，shader 走椭圆 SDF 兜底与场景亮度伪彩路径；子系统接入后再启用 ready 位。
- * 主帧快照用 glCopyTexSubImage2D（GL1.1），不开反馈环、不另建主 FBO。
+ * <p>门禁对齐 Next：mask 未就绪（非 GL30 / 无 stencil / FBO 或视口异常）fail-closed 整段跳过，
+ * 绝不退而用投影估算的椭圆猜镜孔；SDF 椭圆仅作为 contour 缺席时 shader 内部兜底路径。
  */
 internal object LegacyScopeLensRenderer {
 
@@ -49,6 +61,15 @@ internal object LegacyScopeLensRenderer {
     private var capturedCenterX = 0f
     private var capturedCenterY = 0f
     private var capturedRadius = 0f
+
+    // ---- bounds / 轮廓状态（单目镜 contour 门禁用）----
+
+    private var boundsMinX = Float.POSITIVE_INFINITY
+    private var boundsMinY = Float.POSITIVE_INFINITY
+    private var boundsMaxX = Float.NEGATIVE_INFINITY
+    private var boundsMaxY = Float.NEGATIVE_INFINITY
+    private var ocularBoundsCount = 0
+    private var singleOcularModel = true
 
     // ---- shader / 快照纹理状态（GL 线程独占）----
 
@@ -93,16 +114,41 @@ internal object LegacyScopeLensRenderer {
         capturedRadius = radius
     }
 
-    /** Mask 孔位截图钩子占位：Mask 子系统未搬，空操作。 */
+    /** 模型目镜数量计数（双目镜模型 contour 退化为 SDF 兜底）。 */
+    @JvmStatic
+    fun captureOcularModelCount(count: Int) {
+        singleOcularModel = singleOcularModel && count == 1
+    }
+
+    /** 目镜投影包围盒记录（854x480 基准画布坐标；单目镜 contour 裁剪矩形用）。 */
+    @JvmStatic
+    fun captureOcularBounds(x0: Float, y0: Float, x1: Float, y1: Float) {
+        ocularBoundsCount++
+        if (!x0.isFinite() || !y0.isFinite() || !x1.isFinite() || !y1.isFinite() || x1 <= x0 || y1 <= y0) return
+        boundsMinX = minOf(boundsMinX, x0); boundsMinY = minOf(boundsMinY, y0)
+        boundsMaxX = maxOf(boundsMaxX, x1); boundsMaxY = maxOf(boundsMaxY, y1)
+    }
+
+    /** Mask 孔位截图钩子：附件 fan 渲染末尾、stencil 仍在时抓真实遮罩。 */
     @JvmStatic
     fun captureStencilAperture() {
+        if (!lensPassEnabled() || !hasCapture) return
+        val mc = Minecraft.getMinecraft() ?: return
+        ScopeApertureMask.capture(mc.displayWidth, mc.displayHeight)
     }
 
     // ---- 帧生命周期 ----
 
-    /** 每帧世界渲染前清空上帧捕获。 */
+    /** 每帧开始清空上帧捕获与子系统状态。 */
     @JvmStatic
     fun beginFrame() {
+        ScopeApertureMask.beginFrame()
+        ScopeApertureDistance.beginFrame()
+        ScopeThermalMask.beginFrame()
+        ocularBoundsCount = 0
+        singleOcularModel = true
+        boundsMinX = Float.POSITIVE_INFINITY; boundsMinY = Float.POSITIVE_INFINITY
+        boundsMaxX = Float.NEGATIVE_INFINITY; boundsMaxY = Float.NEGATIVE_INFINITY
         hasCapture = false
         capturedConfig = null
         capturedRadius = 0f
@@ -115,6 +161,7 @@ internal object LegacyScopeLensRenderer {
         if (!registered) {
             registered = true
             MinecraftForge.EVENT_BUS.register(this)
+            MinecraftForge.EVENT_BUS.register(ScopeThermalMask)
         }
     }
 
@@ -132,11 +179,15 @@ internal object LegacyScopeLensRenderer {
             if (!lensPassAllowed()) {
                 return
             }
+            // Mask 未就绪 fail-closed：不猜圆，整段跳过 lens pass。
+            if (!ScopeApertureMask.valid) {
+                return
+            }
             val config = capturedConfig
             if (!hasCapture || config == null || capturedOculars.isEmpty()) {
                 return
             }
-            if (shaderFailed) {
+            if (!GLContext.getCapabilities().OpenGL20 || shaderFailed) {
                 return
             }
             renderLensPass(config)
@@ -156,6 +207,24 @@ internal object LegacyScopeLensRenderer {
         return caps.lensPassAllowed()
     }
 
+    private fun lensPassEnabled(): Boolean = LegacyConfigManager.isExperimentalScopeLensEnabledForJava() &&
+        !java.lang.Boolean.getBoolean("tacz.scopeLensDisabled")
+
+    /** 热成像遮罩采集前置：持镜、开镜进度足够、当前瞄具为热模式。供 ScopeThermalMask 调用。 */
+    internal fun shouldCaptureThermal(player: EntityPlayerSP): Boolean {
+        if (!lensPassEnabled() || !LegacyConfigManager.isScopeThermalEnabledForJava() ||
+            IGunOperator.fromLivingEntity(player).getSynAimingProgress() <= 0.01f) return false
+        val gunStack = player.heldItemMainhand
+        val gun = IGun.getIGunOrNull(gunStack) ?: return false
+        var scope = gun.getAttachment(gunStack, AttachmentType.SCOPE)
+        if (scope.isEmpty) scope = gun.getBuiltinAttachment(gunStack, AttachmentType.SCOPE)
+        val attachment = IAttachment.getIAttachmentOrNull(scope) ?: return false
+        val index = TACZClientAssetManager.getAttachmentIndex(attachment.getAttachmentId(scope)) ?: return false
+        val variant = LegacyVariantHelper.getVariant(scope)?.let(TACZClientAssetManager::getAttachmentVariantIndex)
+        val config = variant?.scopeLens ?: index.scopeLens
+        return config?.visionMode?.isThermal == true
+    }
+
     // ---- 主 pass ----
 
     private fun renderLensPass(config: ScopeLensConfig) {
@@ -165,12 +234,39 @@ internal object LegacyScopeLensRenderer {
         if (width <= 0 || height <= 0) {
             return
         }
-        if (GL11.glGetError() != GL11.GL_NO_ERROR) {
-            return
+        // 运行期安全门禁：主 FBO、READ/DRAW 绑定、缓冲选择、framebuffer 完整性、视口。
+        run {
+            if (!ScopeApertureMask.matches(width, height) || !GLContext.getCapabilities().OpenGL30) return
+            val target = mc.framebuffer
+            if (target.framebufferObject <= 0 || target.framebufferWidth != width || target.framebufferHeight != height) return
+            if (GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING) != target.framebufferObject ||
+                GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != target.framebufferObject) return
+            if (GL11.glGetInteger(GL11.GL_READ_BUFFER) != GL30.GL_COLOR_ATTACHMENT0 ||
+                GL11.glGetInteger(GL20.GL_DRAW_BUFFER0) != GL30.GL_COLOR_ATTACHMENT0) return
+            if (GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) return
+            val viewport = org.lwjgl.BufferUtils.createIntBuffer(16)
+            GL11.glGetInteger(GL11.GL_VIEWPORT, viewport)
+            if (viewport[0] != 0 || viewport[1] != 0 || viewport[2] != width || viewport[3] != height) return
         }
-        if (program == 0 && !compileProgram()) {
-            return
+        if (GL11.glGetError() != GL11.GL_NO_ERROR || (program == 0 && !compileProgram())) return
+
+        // 单目镜 contour 距离场：双目镜 / 缺 bounds / mask 尺寸不符时退化 SDF 兜底。
+        run {
+            if (!singleOcularModel || ocularBoundsCount != 1 || !ScopeApertureMask.matches(width, height) || !boundsMinX.isFinite()) {
+                ScopeApertureDistance.beginFrame()
+                return@run
+            }
+            val x = (kotlin.math.floor(boundsMinX * width / 854.0).toInt() - 2).coerceIn(0, width)
+            val y = (kotlin.math.floor((480f - boundsMaxY) * height / 480.0).toInt() - 2).coerceIn(0, height)
+            val right = (kotlin.math.ceil(boundsMaxX * width / 854.0).toInt() + 2).coerceIn(0, width)
+            val top = (kotlin.math.ceil((480f - boundsMinY) * height / 480.0).toInt() + 2).coerceIn(0, height)
+            ScopeApertureDistance.generate(ScopeApertureMask.fullTexture, width, height, x, y, right - x, top - y)
+            if (!ScopeApertureDistance.valid) {
+                ScopeApertureDistance.beginFrame()
+            }
         }
+
+        val thermalReady = config.visionMode.isThermal && ScopeThermalMask.matches(width, height)
 
         val oculars = ArrayList(capturedOculars)
         val oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)
@@ -180,10 +276,28 @@ internal object LegacyScopeLensRenderer {
         val oldDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
         val oldCull = GL11.glIsEnabled(GL11.GL_CULL_FACE)
         val oldBlend = GL11.glIsEnabled(GL11.GL_BLEND)
+        // 保存原始 draw buffer 选择，退出时恢复；不自选任意 MRT。
+        val caps = GLContext.getCapabilities()
+        val hasFbo = caps.OpenGL30 || caps.GL_EXT_framebuffer_object || caps.GL_ARB_framebuffer_object
+        val framebuffer = if (hasFbo) GL11.glGetInteger(0x8CA6) else 0
+        val oldDraw = if (framebuffer == 0) intArrayOf(GL11.glGetInteger(GL11.GL_DRAW_BUFFER))
+            else IntArray(GL11.glGetInteger(GL20.GL_MAX_DRAW_BUFFERS).coerceIn(1, 16)) {
+                GL11.glGetInteger(GL20.GL_DRAW_BUFFER0 + it)
+            }
         GlStateManager.setActiveTexture(GL13.GL_TEXTURE0)
         GL13.glActiveTexture(GL13.GL_TEXTURE0)
         val oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
         val oldTextureEnabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D)
+        GL13.glActiveTexture(GL13.GL_TEXTURE1)
+        val oldMaskTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, if (ScopeApertureMask.valid) ScopeApertureMask.texture else 0)
+        GL13.glActiveTexture(GL13.GL_TEXTURE2)
+        val oldDistanceTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, if (ScopeApertureDistance.valid) ScopeApertureDistance.texture else 0)
+        GL13.glActiveTexture(GL13.GL_TEXTURE3)
+        val oldThermalTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, if (thermalReady) ScopeThermalMask.texture else 0)
+        GL13.glActiveTexture(GL13.GL_TEXTURE0)
 
         var projectionPushed = false
         var modelViewPushed = false
@@ -193,6 +307,8 @@ internal object LegacyScopeLensRenderer {
             GlStateManager.disableCull()
             GlStateManager.disableBlend()
             GlStateManager.enableTexture2D()
+            if (oldDraw[0] == GL11.GL_NONE) return
+            GL11.glDrawBuffer(oldDraw[0])
 
             // 快照主帧到纹理（同帧同源，copy 一次；逐目镜复用）。
             if (snapshotTexture == 0) {
@@ -238,11 +354,16 @@ internal object LegacyScopeLensRenderer {
                 val screenCx = ocular.canvasX * width / 854f
                 val screenCy = ocular.canvasY * height / 480f
                 val radiusPx = ocular.canvasRadius * height / 480f
-                setupUniforms(config, width, height, screenCx, screenCy, radiusPx)
-                drawLensQuad(width, height)
+                setupUniforms(config, width, height, screenCx, screenCy, radiusPx, thermalReady)
+                drawLensFan(width, height)
             }
         } finally {
             GL20.glUseProgram(oldProgram)
+            if (framebuffer == 0) GL11.glDrawBuffer(oldDraw[0]) else {
+                val restore = org.lwjgl.BufferUtils.createIntBuffer(oldDraw.size)
+                restore.put(oldDraw).flip()
+                GL20.glDrawBuffers(restore)
+            }
             if (modelViewPushed) {
                 GlStateManager.matrixMode(GL11.GL_MODELVIEW)
                 GlStateManager.popMatrix()
@@ -252,6 +373,12 @@ internal object LegacyScopeLensRenderer {
                 GlStateManager.popMatrix()
             }
             GlStateManager.matrixMode(oldMatrixMode)
+            GL13.glActiveTexture(GL13.GL_TEXTURE3)
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldThermalTexture)
+            GL13.glActiveTexture(GL13.GL_TEXTURE2)
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldDistanceTexture)
+            GL13.glActiveTexture(GL13.GL_TEXTURE1)
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldMaskTexture)
             GL13.glActiveTexture(GL13.GL_TEXTURE0)
             GlStateManager.bindTexture(oldTexture)
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture)
@@ -276,21 +403,30 @@ internal object LegacyScopeLensRenderer {
         cx: Float,
         cy: Float,
         radiusPx: Float,
+        thermalReady: Boolean,
     ) {
         val u = { name: String -> GL20.glGetUniformLocation(program, name) }
         GL20.glUniform2f(u("ScreenSize"), width.toFloat(), height.toFloat())
         GL20.glUniform1i(u("Screen"), 0)
-        // 三个未接入子系统的采样槽绑 0；ready 位全 0，shader 不采样、走兜底分支。
         GL20.glUniform1i(u("ApertureMask"), 1)
         GL20.glUniform1i(u("ContourMap"), 2)
         GL20.glUniform1i(u("ThermalMask"), 3)
-        GL20.glUniform1i(u("ThermalReady"), 0)
-        GL20.glUniform1i(u("ContourReady"), 0)
-        GL20.glUniform1i(u("HasApertureMask"), 0)
+        GL20.glUniform1i(u("ThermalReady"), if (thermalReady) 1 else 0)
+        GL20.glUniform1i(u("ContourReady"), if (ScopeApertureDistance.valid) 1 else 0)
+        if (ScopeApertureDistance.valid) {
+            GL20.glUniform4f(u("ContourRect"), ScopeApertureDistance.rectX.toFloat(), ScopeApertureDistance.rectY.toFloat(),
+                ScopeApertureDistance.rectWidth.toFloat(), ScopeApertureDistance.rectHeight.toFloat())
+            GL20.glUniform2f(u("ContourSize"), ScopeApertureDistance.mapWidth.toFloat(), ScopeApertureDistance.mapHeight.toFloat())
+        }
+        GL20.glUniform1i(u("HasApertureMask"), if (ScopeApertureMask.valid) 1 else 0)
 
         // LensCenter 用 bottom-up 契约：cy 是 top-down 屏幕像素，传入前翻转 y。
         GL20.glUniform2f(u("LensCenter"), cx / width, (height - cy) / height)
         GL20.glUniform2f(u("LensRadius"), radiusPx / width, radiusPx / height)
+        if (ScopeApertureDistance.valid) {
+            GL20.glUniform2f(u("LensCenter"), (boundsMinX + boundsMaxX) / 1708f, 1f - (boundsMinY + boundsMaxY) / 960f)
+            GL20.glUniform2f(u("LensRadius"), (boundsMaxX - boundsMinX) / 1708f, (boundsMaxY - boundsMinY) / 960f)
+        }
 
         GL20.glUniform1f(u("Distortion"), config.distortion)
         GL20.glUniform1f(u("Aberration"), config.aberration)
@@ -314,10 +450,10 @@ internal object LegacyScopeLensRenderer {
         GL20.glUniform1f(u("SensorTime"), (System.currentTimeMillis() % 60000) / 1000f)
     }
 
-    private fun drawLensQuad(width: Int, height: Int) {
+    private fun drawLensFan(width: Int, height: Int) {
         val tessellator = Tessellator.getInstance()
         val buffer = tessellator.buffer
-        // 全屏 quad：shader 内部用 LensCenter/LensRadius 判断镜内/镜外。
+        // 全屏 quad——shader 内部用 LensCenter/LensRadius 判断镜内/镜外。
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX)
         buffer.pos(0.0, 0.0, 0.0).tex(0.0, 1.0).endVertex()
         buffer.pos(width.toDouble(), 0.0, 0.0).tex(1.0, 1.0).endVertex()

@@ -13,4 +13,7 @@ public interface BedrockCube {
      * with POSITION_TEX_NORMAL format.
      */
     void compile(BufferBuilder buffer);
+
+    /** Polygons backing this cube, for screen-space bounds projection. */
+    BedrockPolygon[] getPolygons();
 }

@@ -48,6 +48,11 @@ public class CylinderCube implements BedrockCube {
     }
 
     @Override
+    public BedrockPolygon[] getPolygons() {
+        return new BedrockPolygon[0];
+    }
+
+    @Override
     public void compile(BufferBuilder buffer) {
         double twoPi = Math.PI * 2.0;
 

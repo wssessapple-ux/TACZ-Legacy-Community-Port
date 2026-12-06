@@ -33,6 +33,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
@@ -840,6 +841,77 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         }
     }
 
+    /**
+     * 把目镜整棵子树的多边形顶点投影到 854x480 基准画布，取屏幕包围盒；任一顶点落在相机
+     * 平面后/非法则整目镜子返回 null（不允许只绑部分顶点的偏置包围盒）。
+     */
+    private float[] projectOcularBounds(@Nullable List<BedrockPart> ocularPath) {
+        if (ocularPath == null || ocularPath.isEmpty()) return null;
+        GlStateManager.pushMatrix();
+        try {
+            for (int i = 0; i < ocularPath.size() - 1; i++) {
+                ocularPath.get(i).translateAndRotateAndScale();
+            }
+            PROJECTION_BUFFER.clear();
+            GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJECTION_BUFFER);
+            PROJECTION_BUFFER.rewind();
+            Matrix4f projection = new Matrix4f().set(PROJECTION_BUFFER);
+            float[] bounds = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
+                    Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+            if (!accumulateOcularBounds(ocularPath.get(ocularPath.size() - 1), true, projection, bounds)) {
+                return null;
+            }
+            for (float value : bounds) if (!Float.isFinite(value)) return null;
+            return bounds[2] > bounds[0] && bounds[3] > bounds[1] ? bounds : null;
+        } catch (Throwable throwable) {
+            return null;
+        } finally {
+            GlStateManager.popMatrix();
+        }
+    }
+
+    /** 递归收集可见子树顶点投影，累计屏幕包围盒；遇到相机平面后顶点整目镜子失败。 */
+    private boolean accumulateOcularBounds(BedrockPart part, boolean forceVisible,
+                                            Matrix4f projection, float[] bounds) {
+        if (!forceVisible && !part.visible) return true;
+        if (part.cubes.isEmpty() && part.children.isEmpty()) return true;
+        GlStateManager.pushMatrix();
+        try {
+            part.translateAndRotateAndScale();
+            if (!part.cubes.isEmpty()) {
+                MODEL_VIEW_BUFFER.clear();
+                GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODEL_VIEW_BUFFER);
+                MODEL_VIEW_BUFFER.rewind();
+                Matrix4f clip = new Matrix4f(projection)
+                        .mul(new Matrix4f().set(MODEL_VIEW_BUFFER));
+                Vector4f point = new Vector4f();
+                for (BedrockCube cube : part.cubes) {
+                    for (com.tacz.legacy.client.model.bedrock.BedrockPolygon polygon : cube.getPolygons()) {
+                        for (com.tacz.legacy.client.model.bedrock.BedrockVertex vertex : polygon.vertices) {
+                            point.set(vertex.pos.x() / 16.0f, vertex.pos.y() / 16.0f,
+                                    vertex.pos.z() / 16.0f, 1.0f);
+                            clip.transform(point);
+                            if (!(point.w > 1.0e-4f) || !Float.isFinite(point.w)
+                                    || !Float.isFinite(point.x) || !Float.isFinite(point.y)
+                                    || !Float.isFinite(point.z)) return false;
+                            float x = (point.x / point.w + 1.0f) * 427.0f;
+                            float y = (1.0f - point.y / point.w) * 240.0f;
+                            if (!Float.isFinite(x) || !Float.isFinite(y)) return false;
+                            bounds[0] = Math.min(bounds[0], x); bounds[1] = Math.min(bounds[1], y);
+                            bounds[2] = Math.max(bounds[2], x); bounds[3] = Math.max(bounds[3], y);
+                        }
+                    }
+                }
+            }
+            for (BedrockPart child : part.children) {
+                if (!accumulateOcularBounds(child, false, projection, bounds)) return false;
+            }
+            return true;
+        } finally {
+            GlStateManager.popMatrix();
+        }
+    }
+
     /** 目镜节点自身的立方体优先；空了就往下找子节点（有些镜型把镜片挂在子节点上）。 */
     private static java.util.List<com.tacz.legacy.client.model.bedrock.BedrockCube> collectCubes(BedrockPart part) {
         java.util.List<com.tacz.legacy.client.model.bedrock.BedrockCube> cubes =
@@ -1509,6 +1581,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         if (ocularNodePaths.isEmpty()) {
             return;
         }
+        // 计数所有 stencil 贡献者（selective/fan 过滤之前）：双目镜模型 contour 退化为 SDF 兜底。
+        LegacyScopeLensRenderer.captureOcularModelCount(ocularNodePaths.size());
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder buffer = tessellator.getBuffer();
 
@@ -1539,6 +1613,12 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             float radius = resolveEyeBoxRadius(ocularNodePaths.get(i));
             if (!(radius > 0.01f)) {
                 continue;
+            }
+            float[] bounds = projectOcularBounds(ocularNodePaths.get(i));
+            if (bounds != null) {
+                LegacyScopeLensRenderer.captureOcularBounds(bounds[0], bounds[1], bounds[2], bounds[3]);
+            } else {
+                LegacyScopeLensRenderer.captureOcularBounds(Float.NaN, Float.NaN, Float.NaN, Float.NaN);
             }
             // 中心/边缘点投影到 854x480 基准画布；SDF 半径取目镜立方体投影半径与 fan 投影半径的
             // 较小值（fan 圆盘为模板覆盖被放大，直接用会让边缘畸变/暗角失效）。
@@ -1571,6 +1651,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         GlStateManager.depthMask(true);
         GlStateManager.colorMask(true, true, true, true);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
+        // stencil 仍在主帧上：抓真实孔位遮罩供帧末 lens pass 使用。
+        LegacyScopeLensRenderer.captureStencilAperture();
 
         // TACZ_PROBE=oculist：打印目镜/分划的索引配对，判「8x 丢分划是不是配对错位」
         if (probeEnabled("oculist")) {
