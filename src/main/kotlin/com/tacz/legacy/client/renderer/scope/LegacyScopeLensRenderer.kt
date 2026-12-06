@@ -81,6 +81,42 @@ internal object LegacyScopeLensRenderer {
 
     private var registered = false
 
+    /** ADS 进度低于此值不进 lens pass：开镜动画初期姿态/投影未收敛，避免 pass 进出造成周边闪烁。 */
+    private const val ADS_PROGRESS_GATE = 0.10f
+
+    /** 逐帧诊断开关：JVM 属性 -Dtacz.scopeLensDebug=true 打开，默认关闭不影响日志与性能。 */
+    private val debugLens = java.lang.Boolean.getBoolean("tacz.scopeLensDebug")
+    private var debugFrame = 0
+
+    private fun aimingProgress(): Float {
+        val player = Minecraft.getMinecraft().player ?: return 0f
+        return try {
+            IGunOperator.fromLivingEntity(player).getSynAimingProgress()
+        } catch (t: Throwable) {
+            0f
+        }
+    }
+
+    private fun debugTrace(reason: String, enter: Boolean) {
+        if (!debugLens) return
+        debugFrame++
+        val mc = Minecraft.getMinecraft()
+        val w = mc?.displayWidth ?: 0
+        val h = mc?.displayHeight ?: 0
+        val thermalReady = capturedConfig?.visionMode?.isThermal == true &&
+            ScopeThermalMask.matches(w, h)
+        LogManager.getLogger(MARKER_LOGGER).info(
+            "[ScopeLensDebug] frame={} ads={} mask={} contour={} thermal={} capture={} oculars={} single={} bounds={} mode={} reason={} enter={}",
+            debugFrame, "%.2f".format(aimingProgress()),
+            if (ScopeApertureMask.valid) 1 else 0,
+            if (ScopeApertureDistance.valid) 1 else 0,
+            if (thermalReady) 1 else 0,
+            if (hasCapture) 1 else 0, capturedOculars.size,
+            if (singleOcularModel) 1 else 0, ocularBoundsCount,
+            capturedConfig?.visionMode?.ordinal ?: -1, reason, if (enter) 1 else 0
+        )
+    }
+
     // ---- AttachmentRender / 附件模型钩子 ----
 
     /** 瞄具渲染入口：提供镜片配置（null 表示该瞄具无配置，镜头 pass 跳过）。 */
@@ -177,19 +213,24 @@ internal object LegacyScopeLensRenderer {
         }
         try {
             if (!lensPassAllowed()) {
-                return
+                debugTrace("disabled", false); return
+            }
+            // 开镜动画初期进度不足：姿态/投影未收敛，整段跳过，避免 pass 进出造成周边闪烁。
+            if (aimingProgress() < ADS_PROGRESS_GATE) {
+                debugTrace("ads-gate", false); return
             }
             // Mask 未就绪 fail-closed：不猜圆，整段跳过 lens pass。
             if (!ScopeApertureMask.valid) {
-                return
+                debugTrace("mask-invalid", false); return
             }
             val config = capturedConfig
             if (!hasCapture || config == null || capturedOculars.isEmpty()) {
-                return
+                debugTrace("no-capture", false); return
             }
             if (!GLContext.getCapabilities().OpenGL20 || shaderFailed) {
-                return
+                debugTrace("gl-shader", false); return
             }
+            debugTrace("enter", true)
             renderLensPass(config)
         } finally {
             beginFrame()
