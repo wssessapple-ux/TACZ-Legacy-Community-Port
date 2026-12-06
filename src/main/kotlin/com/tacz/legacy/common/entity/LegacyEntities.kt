@@ -562,6 +562,8 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
                         hitPos.x,
                         hitPos.y,
                         hitPos.z,
+                        ammoId,
+                        gunDisplayId,
                         igniteBlock,
                     )
                     TACZNetworkHandler.sendToTrackingEntity(feedback, this)

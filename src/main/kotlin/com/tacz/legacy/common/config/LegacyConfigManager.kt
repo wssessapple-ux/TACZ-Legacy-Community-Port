@@ -88,6 +88,9 @@ internal data class ClientConfigValues(
     var ocularInflate: Double = 0.0005,
     var vboDebugOverlayEnable: Boolean = false,
     var renderMuzzleSmoke: Boolean = true,
+    var hitParticleEnable: Boolean = true,
+    var hitExtraParticleEnable: Boolean = true,
+    var hitParticleMaxDistance: Int = 64,
     var experimentalScopeLens: Boolean = true,
     var scopeThermalEnable: Boolean = true,
     var scopeRenderMode: String = "auto",
@@ -398,6 +401,18 @@ internal object LegacyConfigManager {
             client.renderMuzzleSmoke = cfg.getBoolean(
                 "RenderMuzzleSmoke", "render", true,
                 "Whether to render the muzzle smoke particles for RENEW-type guns."
+            )
+            client.hitParticleEnable = cfg.getBoolean(
+                "HitParticleEnable", "render", true,
+                "Whether to render bullet hole and block debris particles when a bullet hits a block."
+            )
+            client.hitExtraParticleEnable = cfg.getBoolean(
+                "HitExtraParticleEnable", "render", true,
+                "Whether to render the display-configured hit surface particles (hit_surface_particles)."
+            )
+            client.hitParticleMaxDistance = cfg.getInt(
+                "HitParticleMaxDistance", "render", 64, 0, Int.MAX_VALUE,
+                "Max distance (blocks) at which hit particles are rendered; 0 means always render."
             )
             client.experimentalScopeLens = cfg.getBoolean(
                 "EnableExperimentalScopeLens", "render", true,
