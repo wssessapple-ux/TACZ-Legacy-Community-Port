@@ -88,6 +88,9 @@ internal data class ClientConfigValues(
     var ocularInflate: Double = 0.0005,
     var vboDebugOverlayEnable: Boolean = false,
     var renderMuzzleSmoke: Boolean = true,
+    var experimentalScopeLens: Boolean = true,
+    var scopeThermalEnable: Boolean = true,
+    var scopeRenderMode: String = "auto",
 )
 
 internal data class ServerConfigValues(
@@ -240,6 +243,15 @@ internal object LegacyConfigManager {
     @JvmStatic
     fun getOcularInflateForJava(): Float = client.ocularInflate.toFloat()
 
+    @JvmStatic
+    fun isExperimentalScopeLensEnabledForJava(): Boolean = client.experimentalScopeLens
+
+    @JvmStatic
+    fun isScopeThermalEnabledForJava(): Boolean = client.scopeThermalEnable
+
+    @JvmStatic
+    fun getScopeRenderModeForJava(): String = client.scopeRenderMode
+
     private fun loadCommonConfig(cfg: Configuration): Unit {
         commonConfig = cfg
         try {
@@ -386,6 +398,18 @@ internal object LegacyConfigManager {
             client.renderMuzzleSmoke = cfg.getBoolean(
                 "RenderMuzzleSmoke", "render", true,
                 "Whether to render the muzzle smoke particles for RENEW-type guns."
+            )
+            client.experimentalScopeLens = cfg.getBoolean(
+                "EnableExperimentalScopeLens", "render", true,
+                "Enable the experimental scope lens screen-space post-processing (distortion, chromatic aberration, vignette, tint, night vision)."
+            )
+            client.scopeThermalEnable = cfg.getBoolean(
+                "EnableScopeThermal", "render", true,
+                "Allow the thermal-vision scope lens mode when the attachment lens config enables it."
+            )
+            client.scopeRenderMode = cfg.getString(
+                "ScopeRenderMode", "render", "auto",
+                "Scope lens render mode: auto (adaptive by GPU capability), full (full resolution), compat (half-resolution), off (disable the lens pass)."
             )
         } catch (t: Throwable) {
             TACZLegacy.logger.warn("Failed to load ${side.name.lowercase()} config, using defaults.", t)

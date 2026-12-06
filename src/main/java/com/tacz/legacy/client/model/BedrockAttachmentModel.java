@@ -13,6 +13,7 @@ import com.tacz.legacy.client.model.functional.BeamRenderer;
 import com.tacz.legacy.client.model.functional.RangefinderImpactPredictionRender;
 import com.tacz.legacy.client.model.functional.TextShowRender;
 import com.tacz.legacy.client.model.mesh.Mesh;
+import com.tacz.legacy.client.renderer.scope.LegacyScopeLensRenderer;
 import com.tacz.legacy.client.util.RenderHelper;
 import com.tacz.legacy.client.resource.mesh.BedrockMeshBaker;
 import com.tacz.legacy.client.resource.mesh.StaticMeshData;
@@ -659,6 +660,9 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     /** 投影矩阵读数缓冲（算眼盒投影尺寸用）。 */
     private static final java.nio.FloatBuffer PROJECTION_BUFFER = BufferUtils.createFloatBuffer(16);
 
+    /** 视口读数缓冲：LWJGL2 的 glGetInteger 重载要求缓冲至少 16 元素（即便只取 VIEWPORT 4 个值）。 */
+    private static final java.nio.IntBuffer VIEWPORT_BUFFER = BufferUtils.createIntBuffer(16);
+
     /**
      * 眼盒圆盘半径（圆盘自己那套坐标，约等于 480 高画布上的像素）。
      *
@@ -706,10 +710,10 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
 
     private static int readViewportHeight() {
         try {
-            java.nio.IntBuffer vp = BufferUtils.createIntBuffer(4);
-            GL11.glGetInteger(GL11.GL_VIEWPORT, vp);
-            if (vp.get(3) > 0) {
-                return vp.get(3);
+            VIEWPORT_BUFFER.clear();
+            GL11.glGetInteger(GL11.GL_VIEWPORT, VIEWPORT_BUFFER);
+            if (VIEWPORT_BUFFER.get(3) > 0) {
+                return VIEWPORT_BUFFER.get(3);
             }
         } catch (Throwable ignored) {
         }
@@ -718,14 +722,58 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
 
     private static int readViewportWidth() {
         try {
-            java.nio.IntBuffer vp = BufferUtils.createIntBuffer(4);
-            GL11.glGetInteger(GL11.GL_VIEWPORT, vp);
-            if (vp.get(2) > 0) {
-                return vp.get(2);
+            VIEWPORT_BUFFER.clear();
+            GL11.glGetInteger(GL11.GL_VIEWPORT, VIEWPORT_BUFFER);
+            if (VIEWPORT_BUFFER.get(2) > 0) {
+                return VIEWPORT_BUFFER.get(2);
             }
         } catch (Throwable ignored) {
         }
         return 854;
+    }
+
+    /**
+     * 在当前 MODELVIEW/PROJECTION 下施加局部偏移 (dx,dy,dz)，把结果点 gluProject 到窗口像素，
+     * 换算 854x480 基准画布坐标（top-down，y=0 顶）。返回 [canvasX, canvasY]；投影失败返回 null。
+     *
+     * <p>与 fan 圆盘 buffer.pos 同一坐标系、同一 scale、同一深度；path 传空表示复用当前矩阵
+     * （fan 渲染时附件节点变换已在矩阵里）。
+     */
+    private float[] projectPathPoint(List<BedrockPart> path, float dx, float dy, float dz) {
+        GlStateManager.pushMatrix();
+        try {
+            for (BedrockPart part : path) {
+                part.translateAndRotateAndScale();
+            }
+            if (dx != 0f || dy != 0f || dz != 0f) {
+                GlStateManager.translate(dx, dy, dz);
+            }
+            MODEL_VIEW_BUFFER.clear();
+            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODEL_VIEW_BUFFER);
+            PROJECTION_BUFFER.clear();
+            GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJECTION_BUFFER);
+            VIEWPORT_BUFFER.clear();
+            GL11.glGetInteger(GL11.GL_VIEWPORT, VIEWPORT_BUFFER);
+            java.nio.FloatBuffer win = BufferUtils.createFloatBuffer(3);
+            MODEL_VIEW_BUFFER.rewind();
+            PROJECTION_BUFFER.rewind();
+            VIEWPORT_BUFFER.rewind();
+            if (!org.lwjgl.util.glu.GLU.gluProject(0f, 0f, 0f, MODEL_VIEW_BUFFER, PROJECTION_BUFFER, VIEWPORT_BUFFER, win)) {
+                return null;
+            }
+            float winX = win.get(0);
+            float winY = win.get(1);
+            float viewW = VIEWPORT_BUFFER.get(2);
+            float viewH = VIEWPORT_BUFFER.get(3);
+            if (viewW <= 0f || viewH <= 0f) {
+                return null;
+            }
+            float canvasX = winX * 854f / viewW;
+            float canvasY = 480f - winY * 480f / viewH;
+            return new float[]{canvasX, canvasY};
+        } finally {
+            GlStateManager.popMatrix();
+        }
     }
 
     /**
@@ -1491,6 +1539,20 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             float radius = resolveEyeBoxRadius(ocularNodePaths.get(i));
             if (!(radius > 0.01f)) {
                 continue;
+            }
+            // 中心/边缘点投影到 854x480 基准画布；SDF 半径取目镜立方体投影半径与 fan 投影半径的
+            // 较小值（fan 圆盘为模板覆盖被放大，直接用会让边缘畸变/暗角失效）。
+            float[] canvasCenter = projectPathPoint(java.util.Collections.<BedrockPart>emptyList(), centerX, centerY, -90.0f);
+            float[] canvasEdge = projectPathPoint(java.util.Collections.<BedrockPart>emptyList(), centerX + radius, centerY, -90.0f);
+            if (canvasCenter != null && canvasEdge != null) {
+                float dx = canvasEdge[0] - canvasCenter[0];
+                float dy = canvasEdge[1] - canvasCenter[1];
+                float canvasRadius = (float) Math.hypot(dx, dy);
+                float cubeRadiusCanvas = projectOcularRadiusPx(ocularNodePaths.get(i)) * (480.0f / readViewportHeight());
+                float lensRadiusCanvas = cubeRadiusCanvas > 0.5f
+                        ? Math.min(cubeRadiusCanvas, canvasRadius)
+                        : canvasRadius;
+                LegacyScopeLensRenderer.captureOcular(canvasCenter[0], canvasCenter[1], lensRadiusCanvas);
             }
             buffer.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_TEX_NORMAL);
             buffer.pos(centerX, centerY, -90.0D).tex(0.5D, 0.5D).normal(0.0F, 0.0F, -1.0F).endVertex();

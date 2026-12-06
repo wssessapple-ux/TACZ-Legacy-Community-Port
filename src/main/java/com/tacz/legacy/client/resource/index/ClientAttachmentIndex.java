@@ -5,6 +5,7 @@ import com.tacz.legacy.client.resource.TACZClientAssetManager;
 import com.tacz.legacy.client.resource.pojo.display.LaserConfig;
 import com.tacz.legacy.client.resource.pojo.display.attachment.AttachmentDisplay;
 import com.tacz.legacy.client.resource.pojo.display.attachment.AttachmentLod;
+import com.tacz.legacy.client.resource.pojo.display.attachment.ScopeLensConfig;
 import com.tacz.legacy.client.resource.pojo.display.gun.TextShow;
 import com.tacz.legacy.client.resource.pojo.model.BedrockVersion;
 import com.tacz.legacy.util.ColorHex;
@@ -45,6 +46,8 @@ public class ClientAttachmentIndex {
     @Nullable
     private LaserConfig laserConfig;
     private float muzzleFlashOffset = 0f;
+    @Nullable
+    private ScopeLensConfig scopeLens;
 
     private ClientAttachmentIndex() {
     }
@@ -63,6 +66,7 @@ public class ClientAttachmentIndex {
         index.viewsFov = normalizeViewsFov(display.getViewsFov(), index.views.length, index.fov);
         index.laserConfig = display.getLaserConfig();
         index.muzzleFlashOffset = display.getMuzzleFlashOffset();
+        index.scopeLens = display.getScopeLens();
         index.attachmentModel = loadAttachmentModel(display.getModel(), assets, index.scope, index.sight);
         checkTextShow(display, index.attachmentModel);
         index.lodModel = loadLodModel(display.getAttachmentLod(), assets, index.scope, index.sight);
@@ -210,6 +214,11 @@ public class ClientAttachmentIndex {
     @Nullable
     public LaserConfig getLaserConfig() {
         return laserConfig;
+    }
+
+    @Nullable
+    public ScopeLensConfig getScopeLens() {
+        return scopeLens;
     }
 
     public float getMuzzleFlashOffset() {

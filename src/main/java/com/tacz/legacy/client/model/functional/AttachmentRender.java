@@ -9,6 +9,8 @@ import com.tacz.legacy.client.resource.TACZClientAssetManager;
 import com.tacz.legacy.client.resource.index.ClientAttachmentIndex;
 import com.tacz.legacy.client.resource.index.ClientAttachmentVariantIndex;
 import com.tacz.legacy.client.resource.index.ClientSlotAdapterIndex;
+import com.tacz.legacy.client.resource.pojo.display.attachment.ScopeLensConfig;
+import com.tacz.legacy.client.renderer.scope.LegacyScopeLensRenderer;
 import com.tacz.legacy.common.item.LegacySlotAdapterHelper;
 import com.tacz.legacy.common.item.LegacyVariantHelper;
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry;
@@ -55,6 +57,10 @@ public class AttachmentRender implements IFunctionalRenderer {
         }
         // 附件变体：replace=替换模型/贴图，overlay=原模型之后叠层渲染。
         ClientAttachmentVariantIndex variantIndex = resolveVariantIndex(attachmentItem);
+        // 镜片配置：变体自带覆盖附件自身配置；都没有则为 null，镜头 pass 跳过。
+        ScopeLensConfig lensConfig = variantIndex != null && variantIndex.getScopeLens() != null
+                ? variantIndex.getScopeLens()
+                : attachmentIndex.getScopeLens();
         BedrockAttachmentModel model = attachmentIndex.getAttachmentModel();
         ResourceLocation textureId = attachmentIndex.getModelTexture();
         if (variantIndex != null && variantIndex.isReplaceMode()
@@ -74,6 +80,7 @@ public class AttachmentRender implements IFunctionalRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         GlStateManager.pushMatrix();
         try {
+            LegacyScopeLensRenderer.beginAttachmentRender(lensConfig);
             GlStateManager.translate(0.0f, -1.5f, 0.0f);
             mc.getTextureManager().bindTexture(registeredTexture);
             // 光影无模板降级时，division 需要一张抠黑的贴图副本；把原始贴图 ID 告诉模型。
@@ -130,6 +137,7 @@ public class AttachmentRender implements IFunctionalRenderer {
                 model.cleanCameraAnimationTransform();
             }
         } finally {
+            LegacyScopeLensRenderer.endAttachmentRender();
             GlStateManager.popMatrix();
             if (gunTexture != null) {
                 mc.getTextureManager().bindTexture(gunTexture);
