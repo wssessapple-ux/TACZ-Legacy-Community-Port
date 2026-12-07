@@ -70,6 +70,7 @@ internal data class ClientConfigValues(
     var targetRenderDistance: Int = 128,
     var firstPersonBulletTracerEnable: Boolean = true,
     var disableInteractHudText: Boolean = false,
+    var autoSelectGunSmithTableFilter: Boolean = true,
     var damageCounterResetTime: Int = 2000,
     var killFeedEnable: Boolean = true,
     var killFeedDurationSecond: Double = 5.0,
@@ -370,6 +371,7 @@ internal object LegacyConfigManager {
             client.targetRenderDistance = cfg.getInt("TargetRenderDistance", "render", 128, 0, Int.MAX_VALUE, "The farthest render distance of the target, including minecarts type.")
             client.firstPersonBulletTracerEnable = cfg.getBoolean("FirstPersonBulletTracerEnable", "render", true, "Whether or not to render first person bullet trail.")
             client.disableInteractHudText = cfg.getBoolean("DisableInteractHudText", "render", false, "Disable the interact HUD text in the center of the screen.")
+            client.autoSelectGunSmithTableFilter = cfg.getBoolean("AutoSelectGunSmithTableFilter", "render", true, "Whether or not to automatically select the gun smith table's held item filter when opening it with a gun, attachment or ammo in main hand.")
             client.damageCounterResetTime = cfg.getInt("DamageCounterResetTime", "render", 2000, 10, Int.MAX_VALUE, "Max time the damage counter will reset.")
             client.killFeedEnable = cfg.getBoolean("KillFeedEnable", "render", true, "Whether or not to display the kill feed.")
             client.killFeedDurationSecond = cfg.getFloat("KillFeedDurationSecond", "render", 5.0f, 0.0f, 600.0f, "The duration a kill feed entry stays on screen, in second.").toDouble()
