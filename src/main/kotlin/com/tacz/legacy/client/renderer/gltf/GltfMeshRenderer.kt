@@ -105,7 +105,12 @@ internal object GltfMeshRenderer {
     ): Mesh? {
         cache[id]?.let { return it }
         val data = loader(id)
-        val mesh = data?.let { Mesh(it, tag).apply { materialResolver = this@GltfMeshRenderer.materialResolver } }
+        val mesh = data?.let {
+            Mesh(it, tag).apply {
+                materialResolver = this@GltfMeshRenderer.materialResolver
+                setFallbackNamespace(id.namespace)
+            }
+        }
         cache[id] = mesh
         return mesh
     }

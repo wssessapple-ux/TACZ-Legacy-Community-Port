@@ -11,6 +11,10 @@ import javax.annotation.Nullable;
  * a single texture. A {@code null} materialKey means "use the texture already
  * bound by the caller" — the legacy single-texture path.
  *
+ * <p>{@code textureHint} is the diffuse texture path captured from the material
+ * library (e.g. the OBJ {@code map_Kd} record); it may be a bare file name or a
+ * relative path. The render layer resolves it to a {@link net.minecraft.util.ResourceLocation}.
+ *
  * <p>Geometric arrays use the same layout as {@link StaticMeshData}: interleaved
  * conceptually as position(3) / uv(2) / normal(3), indexed by a triangle index
  * buffer.
@@ -19,6 +23,8 @@ public final class MeshGroup {
 
     @Nullable
     private final String materialKey;
+    @Nullable
+    private final String textureHint;
     private final float[] positions;
     private final float[] uvs;
     private final float[] normals;
@@ -26,7 +32,13 @@ public final class MeshGroup {
 
     public MeshGroup(@Nullable String materialKey,
                      float[] positions, float[] uvs, float[] normals, int[] indices) {
+        this(materialKey, null, positions, uvs, normals, indices);
+    }
+
+    public MeshGroup(@Nullable String materialKey, @Nullable String textureHint,
+                     float[] positions, float[] uvs, float[] normals, int[] indices) {
         this.materialKey = materialKey;
+        this.textureHint = textureHint;
         this.positions = positions;
         this.uvs = uvs;
         this.normals = normals;
@@ -36,6 +48,11 @@ public final class MeshGroup {
     @Nullable
     public String getMaterialKey() {
         return materialKey;
+    }
+
+    @Nullable
+    public String getTextureHint() {
+        return textureHint;
     }
 
     @Nonnull
@@ -68,7 +85,7 @@ public final class MeshGroup {
 
     @Override
     public String toString() {
-        return "MeshGroup{key=" + materialKey + ", vertices=" + getVertexCount()
-                + ", triangles=" + indices.length / 3 + '}';
+        return "MeshGroup{key=" + materialKey + ", hint=" + textureHint
+                + ", vertices=" + getVertexCount() + ", triangles=" + indices.length / 3 + '}';
     }
 }

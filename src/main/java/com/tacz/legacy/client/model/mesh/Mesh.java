@@ -1,5 +1,6 @@
 package com.tacz.legacy.client.model.mesh;
 
+import com.tacz.legacy.TACZLegacy;
 import com.tacz.legacy.client.resource.mesh.MeshGroup;
 import com.tacz.legacy.client.resource.mesh.StaticMeshData;
 import net.minecraft.client.Minecraft;
@@ -27,6 +28,8 @@ public class Mesh {
     private final String tag;
     @Nullable
     private MaterialResolver materialResolver;
+    @Nullable
+    private String fallbackNamespace = TACZLegacy.MOD_ID;
     private float scale = 16.0F;
     private boolean flipY = true;
 
@@ -50,6 +53,11 @@ public class Mesh {
      */
     public void setMaterialResolver(@Nullable MaterialResolver resolver) {
         this.materialResolver = resolver;
+    }
+
+    /** Namespace used when resolving a bare {@code map_Kd} texture hint without an explicit namespace. */
+    public void setFallbackNamespace(@Nullable String namespace) {
+        this.fallbackNamespace = namespace == null || namespace.isEmpty() ? TACZLegacy.MOD_ID : namespace;
     }
 
     public void setScale(float scale) {
@@ -87,19 +95,47 @@ public class Mesh {
         }
     }
 
-    /** Per-group texture bind routed through the optional resolver; no-op when there is no override. */
+    /**
+     * Per-group texture bind. The injected resolver wins when it returns a location;
+     * otherwise the group's captured {@code map_Kd} hint is resolved against the
+     * fallback namespace. A null result leaves the caller-bound texture in place.
+     */
     private void bindGroupTexture(MeshGroup group) {
-        if (materialResolver == null) {
-            return;
-        }
         String key = group.getMaterialKey();
-        if (key == null) {
-            return;
+        ResourceLocation texture = null;
+        if (materialResolver != null && key != null) {
+            texture = materialResolver.resolve(key);
         }
-        ResourceLocation texture = materialResolver.resolve(key);
+        if (texture == null) {
+            texture = resolveHint(group.getTextureHint());
+        }
         if (texture != null) {
             Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
         }
+    }
+
+    /** Resolve a captured diffuse texture hint to a texture location; null when absent/unparseable. */
+    @Nullable
+    private ResourceLocation resolveHint(@Nullable String hint) {
+        if (hint == null || hint.isEmpty()) {
+            return null;
+        }
+        try {
+            if (hint.contains(":")) {
+                return withPng(new ResourceLocation(hint));
+            }
+            String ns = fallbackNamespace == null ? TACZLegacy.MOD_ID : fallbackNamespace;
+            return new ResourceLocation(ns, "textures/" + hint + ".png");
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static ResourceLocation withPng(ResourceLocation location) {
+        if (location.getPath().endsWith(".png")) {
+            return location;
+        }
+        return new ResourceLocation(location.getNamespace(), location.getPath() + ".png");
     }
 
     /** Standalone draw: wraps {@link #draw()} in a matrix push/pop. */

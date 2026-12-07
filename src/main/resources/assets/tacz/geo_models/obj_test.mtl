@@ -1,0 +1,4 @@
+# Minimal material library for the test box.
+newmtl box_mat
+Kd 0.60 0.50 0.40
+map_Kd obj/obj_test.png

@@ -21,6 +21,7 @@ import com.tacz.legacy.client.renderer.item.TACZGunItemRenderer
 import com.tacz.legacy.client.renderer.item.TACZAttachmentItemRenderer
 import com.tacz.legacy.client.resource.gltf.GltfAnimationParser
 import com.tacz.legacy.client.resource.gltf.GltfMeshParser
+import com.tacz.legacy.client.resource.mesh.MeshBounds
 import com.tacz.legacy.client.resource.mesh.StaticMeshData
 import com.tacz.legacy.client.resource.obj.ObjMeshParser
 import com.tacz.legacy.client.resource.pojo.animation.bedrock.AnimationKeyframes
@@ -1118,11 +1119,32 @@ internal object TACZClientAssetManager {
         stream ?: return null
         return try {
             val text = stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-            ObjMeshParser.parse(text)
+            val data = ObjMeshParser.parse(text) { relative ->
+                val resolved = resolveObjSidecarPath(id, relative)
+                openClasspathResource(resolved)?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }
+                    ?: openPackAsset(ResourceLocation(id.namespace, resolved.removePrefix("assets/${id.namespace}/")))
+                        ?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }
+            }
+            // OBJ models come from arbitrary DCC exports: center the box on the origin and
+            // normalize the largest edge to one model unit, so foreign-scale models render sensibly.
+            MeshBounds.centerAndNormalize(data, true, true, 1.0F)
+            data
         } catch (e: Exception) {
             TACZLegacy.logger.warn(MARKER, "Failed to parse OBJ mesh {}: {}", id, e.message)
             null
         }
+    }
+
+    /** Resolve an OBJ sidecar (e.g. a {@code .mtl} library) URI relative to the model's own directory. */
+    private fun resolveObjSidecarPath(id: ResourceLocation, uri: String): String {
+        val normalized = uri.replace('\\', '/').removePrefix("./")
+        if (normalized.contains(':')) {
+            val resource = ResourceLocation(normalized)
+            return "assets/${resource.namespace}/geo_models/${resource.path}"
+        }
+        val baseDir = id.path.substringBeforeLast('/', "")
+        val resolved = if (baseDir.isEmpty()) normalized else "$baseDir/$normalized"
+        return "assets/${id.namespace}/geo_models/$resolved"
     }
 
     // ------ Script loading ------
