@@ -192,7 +192,7 @@
 **2. Forgelin-Continuous**
 - **作者**：Community / Continuity Maintainers
 - **作用**：Kotlin 语言运行库，为使用 Kotlin 编写的模组提供必要运行环境支持。
-- **版本**：2.3.0.0
+- **版本**：最低 **2.3.0.0**；`2.3.20.0` 等更新的连续构建同样兼容（依赖区间 `[2.3.0.0,)`）。
 
 **3. JEI (Just Enough Items) - 强烈推荐（非强制）**
 - **作者**：mezz
@@ -266,7 +266,7 @@
 ## 技术栈
 
 - Minecraft Forge `1.12.2`（`14.23.5.2847`）
-- Kotlin（Forgelin-Continuous 2.3.0.0）
+- Kotlin（Forgelin-Continuous，兼容区间 `[2.3.0.0,)`）
 - RetroFuturaGradle 1.4.9
 - Sponge Mixin（通过 MixinBooter 接入）
 
