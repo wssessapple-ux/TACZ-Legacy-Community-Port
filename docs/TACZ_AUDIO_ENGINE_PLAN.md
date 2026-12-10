@@ -25,31 +25,18 @@
 - `diagnostic` / `null` backend 已可用于 smoke / CI，focused smoke 仍可在不真实播放声音的情况下验证音频链路。
 - `6302dff23e380f4e7b1d54395723f9d4bfc04277` 之前那套可用的“预解码 + 直出 OpenAL”思路已经恢复为当前主路径：新增 `TACZOpenALSoundEngine`，在资源 reload 后直接把 pack-backed `ogg` 通过 JOrbis 解成 PCM 并缓存到 OpenAL buffer，真实枪包音频不再依赖 `SoundHandler + CodecJOrbis`。
 - `legacy-minecraft` / `legacy` / `minecraft` 属性别名当前都解析到恢复后的 `direct_openal` 主后端；旧 `SoundHandler` 路线改为显式 `vanilla-minecraft` 调试回退，`GunPackSoundResourcePack` 也只在这一显式回退模式下启用。
-- 2026-03-08 本轮重新检索时发现当前工作树曾被**部分破坏/回退**：`TACZOpenALSoundEngine` 文件仍在，但 `TACZAudioTypes`、`TACZAudioRuntime`、`GunSoundPlayManager`、`ClientProxy` 的关键接线被退回到旧 `legacy-minecraft -> SoundHandler` 主链。本轮已把这些接线重新补回，当前工作树重新回到“direct OpenAL 为默认可听主链”的状态。
+- 接线曾一度退回旧 `legacy-minecraft -> SoundHandler` 主链，现已补回；当前工作树以 direct OpenAL 为默认可听主链。
 
 ### 本轮实机验证结论（2026-03-08）
 
-针对“**工作区代码库部分内容被破坏，音频代码需要重新验证**”这一轮要求，已经完成四层验证：
+针对"工作区代码库部分内容被破坏、音频代码需要重新验证"这一轮要求，完成了代码重审、主源码编译、坏状态复现 smoke 与修复后实机 smoke 四层验证：
 
-1. **代码重审**：确认 animation keyframe 链 `ObjectAnimationSoundChannel -> GunSoundPlayManager -> TACZAudioRuntime` 仍完整，真正回退的是 backend 末端接线
-2. **主源码编译**：`./gradlew --no-daemon compileKotlin compileJava`
-3. **坏状态复现 smoke**：`build/smoke-tests/runclient-focused-smoke-20260308-190244.log`
-4. **修复后实机 smoke**：`build/smoke-tests/runclient-focused-smoke-20260308-190637.log`
+- 修复前工作树确实退回旧 `SoundHandler` 主链，复现了 `CodecJOrbis` / 输入流获取失败导致的 `runClient` 退出码 137。
+- 本轮把默认可听主链拉回 `direct_openal`，重新注册 client tick 音频钩子，让 `TACZOpenALSoundEngine` 的 deferred reload / source cleanup 在运行时生效。
+- 修复后 smoke 实机打出音频清单 ready 与 `AUDIO_PLAYBACK_OBSERVED` 最终播放 marker；缺失引用在 direct backend 下被安全 `DROPPED`，不再拖死客户端；`CodecJOrbis` / 头解析失败 / 输入流获取失败等旧崩溃链不再出现。
+- 主源码编译通过；此前属于音频回退导致的 API/enum unresolved 已全部对齐。
 
-结论已经更新为：
-
-- 当前工作树在修复前，的确已经重新退回旧 `SoundHandler` 主链：坏状态 smoke `runclient-focused-smoke-20260308-190244.log` 明确打出 `backend=legacy_minecraft`，随后再次触发 `CodecJOrbis` / `Unable to acquire inputstream in method 'initialize'`，并以 `runClient` 退出码 `137` 结束。
-- 本轮已把默认可听主链重新拉回 `direct_openal`，并重新注册了 client tick 音频钩子，让 `TACZOpenALSoundEngine` 的 deferred reload / source cleanup 真正在运行时生效。
-- `./gradlew --no-daemon compileKotlin compileJava` 已通过，证明本轮音频主链改动在当前工作树中能够正确编译。
-- 重新执行定向 Gradle 测试时，`compileTestKotlin` 仍被**无关音频**的并行测试阻塞（`LegacyClientShootCoordinatorBurstStateTest` 与 `MathUtilFovTest` 的 unresolved）；但此前属于音频回退所致的 unresolved —— `DIRECT_OPENAL`、`VANILLA_MINECRAFT`、`setLegacyResourceResolverForTesting` —— 已全部消失，说明音频 API/enum/runtime 接口已经重新对齐。
-- 修复后的 focused smoke `runclient-focused-smoke-20260308-190637.log` 已实机打出：
-  - `OpenAL direct audio ready: loaded=1515 failed=0 totalBuffers=1515`
-  - `Audio manifest ready: 1829 sounds (...), backend=direct_openal`
-   - `[FocusedSmoke] AUDIO_PLAYBACK_OBSERVED location=tacz:hk_mp5a5/hk_mp5a5_shoot class=TACZOpenALSoundHandle`
-   - `tacz:hk_mp5a5/hk_mp5a5_shoot`、`tacz:hk_mp5a5/hk_mp5a5_inspect_raise`、`tacz:hk_mp5a5/hk_mp5a5_inspect_cloth`、`tacz:hk_mp5a5/hk_mp5a5_reload_magout` 等请求均以 `backend=direct_openal result=SUBMITTED_TO_BACKEND` 进入真实后端
-   - `minecraft:p02_sm_mpapa5_raise`、`minecraft:weap_mpapa5_fire_first_plr_01` 这类缺失引用会在 direct backend 下被安全 `DROPPED`，不再把客户端拖死
-  - 最终 `[FocusedSmoke] PASS animation=true projectile=true explosion=true ...`
-- 对同一份 smoke log 的关键字复核已确认：**此前会把客户端拖死的 `CodecJOrbis` / `Error reading the header` / `Unable to acquire inputstream` 已不再出现。**
+> 具体 smoke 日志、marker 计数与逐条枪名记录在当时的 `build/smoke-tests/` 日志中，可按 git 历史回溯，不在正文保留。
 
 ### 当前仍未完成的内容
 
@@ -79,18 +66,6 @@
 
 也就是说：本阶段已经不只是“能诊断音频链是否收到请求”，而是**已经重新把当前工作树的可听主链恢复为 direct OpenAL，并再次用 in-world smoke 证明最终播放节点被调用**。后续工作重点不再是“实现 dedicated backend”，而是继续收口缺失引用分类、缓存生命周期和诊断文档。
 
-### 本轮验证补充
-
-- `get_errors` 对本轮音频改动文件返回 `No errors found`
-- `./gradlew --no-daemon compileKotlin compileJava` 通过；其中 `TACZAudioRuntime.kt` 只有一条无害的 Kotlin safe-call warning
-- 重新执行 `./gradlew --no-daemon test --tests '*TACZOpenALSoundEngineTest' --tests '*GunSoundParityTest' --tests '*TACZAudioRuntimeTest'` 时，当前阻塞已缩小为**与音频无关**的并行测试文件：`LegacyClientShootCoordinatorBurstStateTest.kt` 与 `MathUtilFovTest.kt`
-- focused smoke 运行过程中仍会看到 Forge 1.12 对现代 jar 的 ASM 扫描警告，但这些警告在本轮并未阻止进入世界、触发动画/射击或拿到最终 `PASS`；因此它们不再构成当前音频路径的阻塞
-
-因此，这一轮可以确认的是：
-
-- **当前工作树里被回退的 direct OpenAL 主链已经重新接回并通过主源码编译**
-- **最终播放 marker（`AUDIO_PLAYBACK_OBSERVED`）已在修复后的 in-world smoke 中再次出现**
-- **旧 `CodecJOrbis` 崩溃链已被本轮“先复现、后修复、再复测”完整关闭**
 
 ## 设计目标
 

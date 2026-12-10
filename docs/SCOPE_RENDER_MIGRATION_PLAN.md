@@ -12,52 +12,20 @@
     - hand/item FOV 走 attachment `viewsFov` 与 gun `zoomModelFov`
 - `FirstPersonRenderGunEvent` 补齐 `scope_view_N` 切换平滑，使用 `SecondOrderDynamics` 与旧/新 aiming matrix 插值，避免多倍率 view 直接跳变。
 
+> **阶段说明**：本方案覆盖第一阶段——optic stencil 主运行时接回。后续镜片屏幕空间掩码、热成像掩膜与 FBO 主 pass 的演进现状、已知问题（高倍镜 FBO 黑屏攻坚中）见 `ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md`。
+
 ### 本轮验证
 
-- 单测：
-    - `FirstPersonFovHooksTest`（5 项，通过）
-    - `FirstPersonRenderGunEventTransformTest`（5 项，通过）
-- focused smoke：
-    - 旧基线（reachability）：`build/smoke-tests/runclient-focused-smoke-20260313-091941.log`
-        - `OPTIC_STENCIL_RENDERED attachment=tacz:scope_aug_default mode=scope oculars=1 divisions=1`
-        - `ANIMATION_OBSERVED ... attachments=builtin-SCOPE=tacz:scope_aug_default ... aimingPath=root>gun_and_righthand>gun>positioning2>scope_pos>scope_view`
-        - `PASS mode=animation_only ... regularGun=tacz:aug`
-        - 截图：
-            - `build/smoke-tests/focused-smoke-screenshots/runclient-focused-smoke-20260313-091941/01-optic.png`
-            - `build/smoke-tests/focused-smoke-screenshots/runclient-focused-smoke-20260313-091941/02-animation.png`
-    - auto ADS / sight 验证：`build/smoke-tests/runclient-focused-smoke-20260313-095621.log`
-        - `OPTIC_STENCIL_RENDERED attachment=tacz:sight_p90 mode=sight oculars=1 divisions=1`
-        - `ADS_READY gun=tacz:p90 aimingProgress=1.000 ... attachments=builtin-SCOPE=tacz:sight_p90 ...`
-        - `PASS mode=ads_only ... regularGun=tacz:p90`
-        - 截图：`build/smoke-tests/focused-smoke-screenshots/runclient-focused-smoke-20260313-095621/01-ads_ready.png`
-    - auto ADS / builtin scope 验证：`build/smoke-tests/runclient-focused-smoke-20260313-095722.log`
-        - `OPTIC_STENCIL_RENDERED attachment=tacz:scope_aug_default mode=scope oculars=1 divisions=1`
-        - `ADS_READY gun=tacz:aug aimingProgress=1.000 ... attachments=builtin-SCOPE=tacz:scope_aug_default ...`
-        - `PASS mode=ads_only ... regularGun=tacz:aug`
-        - 截图：`build/smoke-tests/focused-smoke-screenshots/runclient-focused-smoke-20260313-095722/01-ads_ready.png`
-    - auto ADS / refit 倍镜验证：`build/smoke-tests/runclient-focused-smoke-20260313-100009.log`
-        - `REFIT_ATTACHMENT_APPLIED gun=tacz:scar_h attachment=tacz:scope_standard_8x`
-        - `OPTIC_STENCIL_RENDERED attachment=tacz:scope_standard_8x mode=scope oculars=1 divisions=1`
-        - `ADS_READY gun=tacz:scar_h aimingProgress=0.952 ... attachments=SCOPE=tacz:scope_standard_8x(display=tacz:scope_scout_display;...;views=2|2) aimingPath=root>gun_and_rh>scar_h>positioning2>scope_pos>views>scope_view`
-        - `PASS mode=ads_only ... regularGun=tacz:scar_h`
-        - 截图：`build/smoke-tests/focused-smoke-screenshots/runclient-focused-smoke-20260313-100009/01-ads_ready.png`
+- 单测：`FirstPersonFovHooksTest`、`FirstPersonRenderGunEventTransformTest` 均通过。
+- focused smoke 覆盖纯动画基线、auto ADS（sight / builtin scope / refit 倍镜）三类路径；每条均命中 `OPTIC_STENCIL_RENDERED`、`ADS_READY` 与最终 `PASS`，并输出归档截图供人工复核。
+
+> 具体 smoke 日志、marker 明细与截图路径记录在当时的 `build/smoke-tests/` 日志中，可按 git 历史回溯，不在正文保留。
 
 ### 自动 ADS 补证结论
 
-- focused smoke 现已补齐：
-    - `FOCUSED_SMOKE_AUTO_ADS=true`
-    - `FOCUSED_SMOKE_PASS_AFTER_ADS=true`
-    - `FOCUSED_SMOKE_REFIT_ATTACHMENT=<attachment-id>`
-- 这意味着 scope parity 不再停留在“镜体链路可达”的层面，而是已经能在真实客户端路径里自动：
-    1. 进入第一人称
-    2. 装配指定 optic（如 `tacz:scope_standard_8x`）
-    3. 推动 `aimProgress` 到 ADS 阈值
-    4. 命中 `ADS_READY` / `OPTIC_STENCIL_RENDERED` / `PASS`
-    5. 输出归档截图供人工复核
-- 截图质量说明：
-    - `p90` 样本能证明第一人称 ADS 态与 sight 分支真实进入运行时，但镜体本身较不显眼；
-    - `aug` 与 `scar_h + scope_standard_8x` 样本则能清楚看到镜体/镜筒，适合作为 tube scope 视觉主证据。
-- 若后续 reopen 仍集中在“fully-open ocular aperture 是否完全居中”，建议在当前 auto ADS 基础上进一步调整 screenshot trigger/delay 做逐附件复检；这已经属于个别瞄具视觉 polish，而不是 optic 主运行时缺失。
+focused smoke 现已支持 `FOCUSED_SMOKE_AUTO_ADS`、`FOCUSED_SMOKE_PASS_AFTER_ADS`、`FOCUSED_SMOKE_REFIT_ATTACHMENT` 组合：自动进入第一人称、装配指定 optic、推动 aimProgress 到 ADS 阈值，命中就绪 / 模板渲染 / PASS 并归档截图。`p90` 样本证明 sight 分支进入运行时，`aug` / `scar_h + scope_standard_8x` 样本可清楚看到镜体，作为 tube scope 视觉主证据。
+
+若后续 reopen 集中在"fully-open ocular aperture 是否完全居中"，属于个别瞄具视觉 polish，可在现有 auto ADS 基础上调整截图触发 / 延迟逐附件复检，而非 optic 主运行时缺失。
 
 ## 1. 原版 (TACZ) 渲染机制分析
 
