@@ -518,8 +518,13 @@ internal object FirstPersonRenderGunEvent {
 
         GlStateManager.pushMatrix()
         val guiOpen = isGuiOpen()
-        val xBob = if (guiOpen) 0f else player.prevRenderArmPitch + (player.renderArmPitch - player.prevRenderArmPitch) * partialTicks
-        val yBob = if (guiOpen) 0f else player.prevRenderArmYaw + (player.renderArmYaw - player.prevRenderArmYaw) * partialTicks
+        // 走路摆臂角（renderArmPitch/Yaw）在开镜过程中按瞄准进度收敛：腰射保留手臂跟随手感，
+        // 开镜瞄准时摆动归零，避免瞄准状态下枪模型跟着步幅一起晃（对照射击 sway 的 (1-aimingProgress) 思路）。
+        val bobFactor = (1f - prepared.aimingProgress).coerceIn(0f, 1f)
+        val xArmBob = player.prevRenderArmPitch + (player.renderArmPitch - player.prevRenderArmPitch) * partialTicks
+        val yArmBob = player.prevRenderArmYaw + (player.renderArmYaw - player.prevRenderArmYaw) * partialTicks
+        val xBob = if (guiOpen) 0f else xArmBob * bobFactor
+        val yBob = if (guiOpen) 0f else yArmBob * bobFactor
         val xRot = player.prevRotationPitch + (player.rotationPitch - player.prevRotationPitch) * partialTicks - xBob
         val yRot = player.prevRotationYaw + (player.rotationYaw - player.prevRotationYaw) * partialTicks - yBob
 
