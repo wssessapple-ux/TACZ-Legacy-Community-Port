@@ -328,7 +328,7 @@ public class LivingEntityReload(
         // 把弹匣写满；服务端从背包实际提取可能不足（弹药不够/类型不匹配），两端不一致 →
         // 客户端显示满弹匣、服务端实际为空，开枪即空枪。以服务端权威覆盖即可消除。
         if (!shooter.world.isRemote && shooter is EntityPlayerMP) {
-            val gunItem = shooter.heldItemMainhand
+            val gunItem = IGun.activeGunStack(shooter)
             val iGunNow = gunItem.item as? IGun
             val gunIdNow = iGunNow?.getGunId(gunItem)?.toString()
             val actualAmmo = api.getAmmoAmount()

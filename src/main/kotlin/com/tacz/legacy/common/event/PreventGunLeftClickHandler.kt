@@ -8,7 +8,7 @@ internal object PreventGunLeftClickHandler {
     @SubscribeEvent
     fun onLeftClickBlock(event: PlayerInteractEvent.LeftClickBlock) {
         val player = event.entityPlayer ?: return
-        val stack = player.heldItemMainhand
+        val stack = IGun.activeGunStack(player)
         if (!stack.isEmpty && stack.item is IGun) {
             event.isCanceled = true
         }

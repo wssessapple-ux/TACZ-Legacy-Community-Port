@@ -142,7 +142,7 @@ internal object LegacyClientGunAnimationDriver {
     }
 
     internal fun visualUpdateHeldGun(player: EntityPlayerSP, partialTicks: Float): Boolean {
-        val stack = player.heldItemMainhand
+        val stack = IGun.activeGunStack(player)
         val display = resolveDisplayInstance(stack) ?: return false
         val stateMachine = display.animationStateMachine ?: return false
         if (!stateMachine.isInitialized && stateMachine.exitingTime < System.currentTimeMillis()) {
@@ -181,7 +181,7 @@ internal object LegacyClientGunAnimationDriver {
     }
 
     internal fun tickLoopAnimation(player: EntityPlayerSP): Boolean {
-        val stack = player.heldItemMainhand
+        val stack = IGun.activeGunStack(player)
         val display = resolveDisplayInstance(stack) ?: return false
         val stateMachine = display.animationStateMachine ?: return false
         val movement = player.movementInput

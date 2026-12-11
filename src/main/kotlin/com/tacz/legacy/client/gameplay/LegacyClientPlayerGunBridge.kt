@@ -63,7 +63,7 @@ internal object LegacyClientPlayerGunBridge {
         if (!inGame) {
             lastShootSuccess = false
             lastShootKeyDown = false
-            if (FocusedSmokeRuntime.isForcedAimActive && IGun.mainHandHoldGun(player)) {
+            if (FocusedSmokeRuntime.isForcedAimActive && IGun.activeHandHoldGun(player)) {
                 setAimState(operator, true)
             } else if (operator.getSynIsAiming()) {
                 setAimState(operator, false)
@@ -97,7 +97,8 @@ internal object LegacyClientPlayerGunBridge {
     }
 
     private fun syncHeldGun(player: EntityPlayerSP, operator: IGunOperator): Unit {
-        if (!IGun.mainHandHoldGun(player)) {
+        val activeStack = IGun.activeGunStack(player)
+        if (!IGun.activeHandHoldGun(player)) {
             if (lastHeldGunSignature != null) {
                 lastHeldGunStack?.let(::beginPutAwayAndKeep)
                 operator.initialData()
@@ -108,28 +109,25 @@ internal object LegacyClientPlayerGunBridge {
             }
             return
         }
-        val mainHand = player.heldItemMainhand
-        val iGun = mainHand.item as? IGun ?: return
+        val iGun = activeStack.item as? IGun ?: return
         val signature = buildString {
-            append(player.inventory.currentItem)
-            append('|')
-            append(iGun.getGunId(mainHand))
+            append(iGun.getGunId(activeStack))
         }
         if (signature != lastHeldGunSignature || operator.getCurrentGunItem() == null) {
             lastHeldGunStack?.let(::beginPutAwayAndKeep)
-            operator.draw { player.heldItemMainhand }
+            operator.draw { activeStack }
             TACZNetworkHandler.sendToServer(ClientMessagePlayerDraw())
-            LegacyClientGunAnimationDriver.triggerIfInitialized(mainHand, GunAnimationConstant.INPUT_DRAW)
-            val display = LegacyClientGunAnimationDriver.resolveDisplayInstance(mainHand)
+            LegacyClientGunAnimationDriver.triggerIfInitialized(activeStack, GunAnimationConstant.INPUT_DRAW)
+            val display = LegacyClientGunAnimationDriver.resolveDisplayInstance(activeStack)
             TACZClientGunSoundCoordinator.playDrawSound(player, display)
             LegacyClientShootCoordinator.resetTiming()
             lastHeldGunSignature = signature
         }
-        lastHeldGunStack = mainHand.copy()
+        lastHeldGunStack = activeStack.copy()
     }
 
     private fun processAimInput(player: EntityPlayerSP, operator: IGunOperator): Unit {
-        if (!IGun.mainHandHoldGun(player)) {
+        if (!IGun.activeHandHoldGun(player)) {
             if (operator.getSynIsAiming()) {
                 setAimState(operator, false)
             }
@@ -153,7 +151,7 @@ internal object LegacyClientPlayerGunBridge {
 
     private fun processReloadInput(player: EntityPlayerSP, operator: IGunOperator): Unit {
         while (LegacyKeyBindings.RELOAD.isPressed) {
-            val stack = player.heldItemMainhand
+            val stack = IGun.activeGunStack(player)
             val iGun = stack.item as? IGun ?: continue
             TACZLegacy.logger.info("[ReloadDebug] CLIENT R pressed gun={} ammo={}", iGun.getGunId(stack), iGun.getCurrentAmmoCount(stack))
             // 移除 useInventoryAmmo 拦截：背包供弹（inventory/fuel）的枪按 R 也能正常触发换弹，
@@ -172,7 +170,7 @@ internal object LegacyClientPlayerGunBridge {
 
     private fun processFireSelectInput(player: EntityPlayerSP, operator: IGunOperator): Unit {
         while (LegacyKeyBindings.FIRE_SELECT.isPressed) {
-            val stack = player.heldItemMainhand
+            val stack = IGun.activeGunStack(player)
             val iGun = stack.item as? IGun ?: continue
             val before = iGun.getFireMode(stack)
             operator.fireSelect()
@@ -185,7 +183,7 @@ internal object LegacyClientPlayerGunBridge {
 
     private fun processInspectInput(player: EntityPlayerSP, operator: IGunOperator): Unit {
         while (LegacyKeyBindings.INSPECT.isPressed) {
-            val stack = player.heldItemMainhand
+            val stack = IGun.activeGunStack(player)
             if (stack.item !is IGun) {
                 continue
             }
@@ -215,10 +213,10 @@ internal object LegacyClientPlayerGunBridge {
             if (!LegacyInputExtraCheck.isInGame() || player.isSpectator) {
                 continue
             }
-            if (!IGun.mainHandHoldGun(player)) {
+            if (!IGun.activeHandHoldGun(player)) {
                 continue
             }
-            val gunStack = player.heldItemMainhand
+            val gunStack = IGun.activeGunStack(player)
             if (!LegacyGunRefitRuntime.canOpenRefit(gunStack)) {
                 continue
             }
@@ -228,7 +226,7 @@ internal object LegacyClientPlayerGunBridge {
 
     private fun processMeleeInput(player: EntityPlayerSP): Unit {
         while (LegacyKeyBindings.MELEE.isPressed) {
-            val stack = player.heldItemMainhand
+            val stack = IGun.activeGunStack(player)
             val operator = IGunOperator.fromLivingEntity(player)
             if (operator.getSynDrawCoolDown() != 0L) {
                 continue
@@ -252,7 +250,7 @@ internal object LegacyClientPlayerGunBridge {
 
     private fun processInteractInput(mc: Minecraft, player: EntityPlayerSP): Unit {
         while (LegacyKeyBindings.INTERACT.isPressed) {
-            if (!IGun.mainHandHoldGun(player)) {
+            if (!IGun.activeHandHoldGun(player)) {
                 continue
             }
             val hit = mc.objectMouseOver ?: continue
@@ -289,7 +287,7 @@ internal object LegacyClientPlayerGunBridge {
      * 每 tick 检查是否需要拉拴，自动触发拉拴操作，并在膛内弹药同步到位后结束拉拴状态。
      */
     private fun tickClientAutoBolt(player: EntityPlayerSP, operator: IGunOperator) {
-        val stack = player.heldItemMainhand
+        val stack = IGun.activeGunStack(player)
         val iGun = stack.item as? IGun ?: run {
             operator.cancelBolt()
             return
@@ -327,7 +325,7 @@ internal object LegacyClientPlayerGunBridge {
     }
 
     private fun processShootInput(player: EntityPlayerSP, operator: IGunOperator): Unit {
-        val stack = player.heldItemMainhand
+        val stack = IGun.activeGunStack(player)
         val iGun = stack.item as? IGun ?: run {
             lastShootSuccess = false
             lastShootKeyDown = false
@@ -389,7 +387,7 @@ internal object LegacyClientPlayerGunBridge {
         if (!LegacyConfigManager.client.autoReload || player.ticksExisted % 5 != 0) {
             return
         }
-        val stack = player.heldItemMainhand
+        val stack = IGun.activeGunStack(player)
         val iGun = stack.item as? IGun ?: return
         // 移除 useInventoryAmmo 拦截：自动换弹对背包供弹（inventory/fuel）的枪同样生效。
         val gunData = GunDataAccessor.getGunData(iGun.getGunId(stack)) ?: return
