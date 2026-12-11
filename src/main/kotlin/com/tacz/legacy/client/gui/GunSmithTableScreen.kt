@@ -278,6 +278,13 @@ internal class GunSmithTableScreen(
                 140,
                 TITLE_COLOR,
             )
+            TACZAsciiFontHelper.drawCenteredStringWithShadow(
+                fontRenderer,
+                I18n.format("gui.tacz.gun_smith_table.craft"),
+                312,
+                167,
+                0xFFFFFF,
+            )
         }
     }
 
@@ -373,13 +380,14 @@ addButton(TexturedButton(BUTTON_RESULT_NEXT, guiLeft + 143, guiTop + 171, 96, 6,
             addButton(TexturedButton(BUTTON_SCALE_UP, guiLeft + 5, guiTop + 5, 10, 10, 188, 173, tooltipLines = listOf(I18n.format("gui.tacz.gun_smith_table.scale.increase"))))
             addButton(TexturedButton(BUTTON_SCALE_DOWN, guiLeft + 17, guiTop + 5, 10, 10, 200, 173, tooltipLines = listOf(I18n.format("gui.tacz.gun_smith_table.scale.decrease"))))
             addButton(TexturedButton(BUTTON_SCALE_RESET, guiLeft + 29, guiTop + 5, 10, 10, 212, 173, tooltipLines = listOf(I18n.format("gui.tacz.gun_smith_table.scale.reset"))))
-            val craftButton = FlatButton(
+            val craftButton = TexturedButton(
                 BUTTON_CRAFT,
-                guiLeft + 282,
-                guiTop + 163,
-                60,
-                16,
-                I18n.format("gui.tacz.gun_smith_table.craft"),
+                guiLeft + 289,
+                guiTop + 162,
+                48,
+                18,
+                138,
+                164,
             )
             craftButton.enabled = selectedRecipe?.let { r ->
                 mc.player?.let { p -> LegacyGunSmithingRuntime.canCraft(p, r) } ?: false
