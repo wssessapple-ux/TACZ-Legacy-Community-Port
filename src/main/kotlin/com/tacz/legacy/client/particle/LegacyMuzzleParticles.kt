@@ -127,7 +127,7 @@ public object LegacyMuzzleParticles {
         val shot = pendingSmoke[player] ?: return false
         val age = LegacyGunClock.clientNowMillis() - shot.time
         if (shot.epoch != LegacyGunClock.currentEpoch() || age !in 0..(if (third) 150 else 200) ||
-            IGun.activeGunStack(player) !== shot.stack || iGunId(IGun.activeGunStack(player)) != shot.gun) {
+            player.heldItemMainhand !== shot.stack || iGunId(player.heldItemMainhand) != shot.gun) {
             pendingSmoke.remove(player)
             return false
         }
@@ -150,7 +150,7 @@ public object LegacyMuzzleParticles {
         val shot = pendingSmoke[player] ?: return
         val age = LegacyGunClock.clientNowMillis() - shot.time
         if (shot.epoch != LegacyGunClock.currentEpoch() || age !in 0..(if (third) 150 else 200) || iGunId(stack) != shot.gun ||
-            stack !== shot.stack || IGun.activeGunStack(player) !== shot.stack || iGunId(IGun.activeGunStack(player)) != shot.gun) {
+            stack !== shot.stack || player.heldItemMainhand !== shot.stack || iGunId(player.heldItemMainhand) != shot.gun) {
             pendingSmoke.remove(player); return
         }
         val id = if (third) shot.muzzle.thirdPersonSmokeId else shot.muzzle.firstPersonSmokeId

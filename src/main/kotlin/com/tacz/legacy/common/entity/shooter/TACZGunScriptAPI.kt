@@ -96,7 +96,7 @@ internal class TACZGunScriptAPI {
     }
 
     private fun performSingleFire(consumeAmmo: Boolean): Boolean {
-        if (shooter.isDead || (shooter.heldItemMainhand !== itemStack && shooter.heldItemOffhand !== itemStack) || itemStack.isEmpty) {
+        if (shooter.isDead || shooter.heldItemMainhand !== itemStack || shooter.heldItemMainhand.isEmpty) {
             return false
         }
         val gun = iGun ?: return false

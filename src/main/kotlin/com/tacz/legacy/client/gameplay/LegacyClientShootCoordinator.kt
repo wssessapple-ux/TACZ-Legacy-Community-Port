@@ -84,7 +84,7 @@ internal object LegacyClientShootCoordinator {
         overheatLocked: Boolean,
     ) {
         val player = Minecraft.getMinecraft().player ?: return
-        val stack = IGun.activeGunStack(player)
+        val stack = player.heldItemMainhand
         val iGun = stack.item as? IGun
         val localAmmoBefore = iGun?.getCurrentAmmoCount(stack) ?: -1
         val localBarrelBefore = iGun?.hasBulletInBarrel(stack) ?: false
@@ -135,7 +135,7 @@ internal object LegacyClientShootCoordinator {
         yaw: Float = player.rotationYaw,
         triggerAnimation: Boolean = true,
     ): ShootResult {
-        val stack = IGun.activeGunStack(player)
+        val stack = player.heldItemMainhand
         val iGun = stack.item as? IGun ?: return ShootResult.NOT_GUN
         val gunId = iGun.getGunId(stack)
         val gunData = GunDataAccessor.getGunData(gunId) ?: return ShootResult.ID_NOT_EXIST

@@ -146,25 +146,6 @@ public interface IGun {
         public fun mainHandHoldGun(entity: EntityLivingBase): Boolean =
             entity.heldItemMainhand.item is IGun
 
-        /**
-         * 解析当前活跃手的枪械栈（A 档 MVP：单活跃手）。
-         * 优先级：主手持枪 → 主手；否则副手持枪 → 副手；双手都有枪时主手优先，
-         * 副手仅作身体展示、不参与操作；都不是枪时返回 [ItemStack.EMPTY]。
-         */
-        @JvmStatic
-        public fun activeGunStack(entity: EntityLivingBase): ItemStack {
-            val main = entity.heldItemMainhand
-            if (main.item is IGun) return main
-            val off = entity.heldItemOffhand
-            if (off.item is IGun) return off
-            return ItemStack.EMPTY
-        }
-
-        /** 实体任意一手是否持有枪械物品（主手优先解析活跃手）。 */
-        @JvmStatic
-        public fun activeHandHoldGun(entity: EntityLivingBase): Boolean =
-            activeGunStack(entity).item is IGun
-
         /** 读取主手枪械的射击模式；主手非枪时返回 [FireMode.UNKNOWN]。 */
         @JvmStatic
         public fun getMainHandFireMode(entity: EntityLivingBase): FireMode {

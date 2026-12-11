@@ -259,7 +259,7 @@ internal class PlayerAnimatorBridge {
         val layer = layerFor(player) ?: return
         // FPV 遥控器姿势由 [startFpvPose] 驱动，枪动画层整段让路，避免每 tick 把遥控器 clip 淡出。
         if (layer.fpvActive) return
-        val clips = resolveClips(IGun.activeGunStack(player))
+        val clips = resolveClips(player.heldItemMainhand)
         if (clips == null) {
             if (layer.hadAnimation) {
                 fadeOut(layer)
@@ -350,7 +350,7 @@ internal class PlayerAnimatorBridge {
     fun onShoot(player: EntityPlayer?) {
         val clientPlayer = player as? AbstractClientPlayer ?: return
         val layer = layerFor(clientPlayer) ?: return
-        val clips = resolveClips(IGun.activeGunStack(clientPlayer)) ?: return
+        val clips = resolveClips(clientPlayer.heldItemMainhand) ?: return
         val clipName = if (isAiming(clientPlayer as? IGunOperator) && clips.containsKey(CLIP_AIM_FIRE_UPPER)) {
             CLIP_AIM_FIRE_UPPER
         } else {
@@ -368,7 +368,7 @@ internal class PlayerAnimatorBridge {
         val player = event.shooter as? AbstractClientPlayer ?: return
         if (isLocalPlayer(player)) return
 
-        val clips = resolveClips(IGun.activeGunStack(player)) ?: resolveClipsByGunId(event.gunId) ?: return
+        val clips = resolveClips(player.heldItemMainhand) ?: resolveClipsByGunId(event.gunId) ?: return
         val operator = player as? IGunOperator
         val aiming = isAiming(operator)
         val lie = operator?.getSynIsCrawling() == true
@@ -401,7 +401,7 @@ internal class PlayerAnimatorBridge {
     fun onMelee(player: EntityPlayer?) {
         val clientPlayer = player as? AbstractClientPlayer ?: return
         val layer = layerFor(clientPlayer) ?: return
-        val clips = resolveClips(IGun.activeGunStack(clientPlayer)) ?: return
+        val clips = resolveClips(clientPlayer.heldItemMainhand) ?: return
         val available = MELEE_CLIPS.filter { clips.containsKey(it) }
         val clipName = if (available.isEmpty()) {
             CLIP_NORMAL_FIRE_UPPER

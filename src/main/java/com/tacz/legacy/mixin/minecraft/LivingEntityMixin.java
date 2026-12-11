@@ -225,7 +225,7 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
         EntityLivingBase self = (EntityLivingBase) (Object) this;
         // 与上游 TACZ 一致：热量计算只在服务端执行，客户端通过 ItemStack NBT 同步获取
         if (self.world.isRemote) return;
-        ItemStack mainHand = IGun.activeGunStack(self);
+        ItemStack mainHand = self.getHeldItemMainhand();
         if (mainHand.isEmpty() || !(mainHand.getItem() instanceof IGun)) return;
         IGun iGun = (IGun) mainHand.getItem();
         GunCombatData gunData = GunDataAccessor.getGunData(iGun.getGunId(mainHand));

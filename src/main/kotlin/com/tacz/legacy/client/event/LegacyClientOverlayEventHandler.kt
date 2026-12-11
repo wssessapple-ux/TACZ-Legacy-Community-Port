@@ -74,13 +74,13 @@ internal object LegacyClientOverlayEventHandler {
         val scopeFallback = RenderHelper.consumeScopeFallbackThisFrame()
         val mc = Minecraft.getMinecraft()
         val player = mc.player ?: return
-        if (player.isSpectator || !IGun.activeHandHoldGun(player)) {
+        if (player.isSpectator || !IGun.mainHandHoldGun(player)) {
             return
         }
         event.isCanceled = true
         renderHitMarker(mc)
 
-        val gunStack = IGun.activeGunStack(player)
+        val gunStack = player.heldItemMainhand
         gunStack.item as? IGun ?: return
         val operator = IGunOperator.fromLivingEntity(player)
         if (operator.getSynReloadState().stateType != com.tacz.legacy.api.entity.ReloadState.StateType.NOT_RELOADING) {
@@ -193,10 +193,10 @@ internal object LegacyClientOverlayEventHandler {
             return
         }
         val player = mc.player ?: return
-        if (player.isSpectator || !IGun.activeHandHoldGun(player)) {
+        if (player.isSpectator || !IGun.mainHandHoldGun(player)) {
             return
         }
-        val stack = IGun.activeGunStack(player)
+        val stack = player.heldItemMainhand
         val iGun = stack.item as? IGun ?: return
         val gunId = iGun.getGunId(stack)
         val gunData = GunDataAccessor.getGunData(gunId) ?: return
@@ -464,7 +464,7 @@ internal object LegacyClientOverlayEventHandler {
         }
         val mc = Minecraft.getMinecraft()
         val player = mc.player ?: return
-        if (player.isSpectator || !IGun.activeHandHoldGun(player)) {
+        if (player.isSpectator || !IGun.mainHandHoldGun(player)) {
             return
         }
         val timeoutMs = (LegacyConfigManager.client.killAmountDurationSecond * 1000.0).toLong().coerceAtLeast(0L)

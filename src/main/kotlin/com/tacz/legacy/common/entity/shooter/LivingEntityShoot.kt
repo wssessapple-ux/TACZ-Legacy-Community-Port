@@ -198,7 +198,7 @@ public class LivingEntityShoot(
         pitch: Supplier<Float>,
         yaw: Supplier<Float>,
     ): Boolean {
-        if (shooter.isDead || (shooter.heldItemMainhand !== gunItem && shooter.heldItemOffhand !== gunItem) || gunItem.isEmpty) {
+        if (shooter.isDead || shooter.heldItemMainhand !== gunItem || shooter.heldItemMainhand.isEmpty) {
             return false
         }
 

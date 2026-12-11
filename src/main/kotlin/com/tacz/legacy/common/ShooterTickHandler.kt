@@ -54,9 +54,9 @@ internal object ShooterTickHandler {
 
         val operator = IGunOperator.fromLivingEntity(entity)
 
-        // 活跃手（A 档 MVP）：主手持枪优先，否则副手持枪；都不是枪则清理状态。
-        val activeStack = IGun.activeGunStack(entity)
-        if (!IGun.activeHandHoldGun(entity)) {
+        // 仅在手持枪械时 tick 子系统
+        val mainHand = entity.heldItemMainhand
+        if (mainHand.isEmpty || mainHand.item !is IGun) {
             // 非持枪：如果之前有持枪状态需要清理
             if (operator.getCurrentGunItem() != null) {
                 operator.initialData()
@@ -66,19 +66,19 @@ internal object ShooterTickHandler {
         }
 
         val syncedGun = operator.getCurrentGunItem()
-        if (!isSameGunStack(activeStack, syncedGun)) {
-            operator.draw(Supplier { activeStack })
+        if (!isSameGunStack(mainHand, syncedGun)) {
+            operator.draw(Supplier { entity.heldItemMainhand })
         }
 
         operator.tick()
     }
 
-    private fun isSameGunStack(activeStack: ItemStack, syncedGun: ItemStack?): Boolean {
+    private fun isSameGunStack(mainHand: ItemStack, syncedGun: ItemStack?): Boolean {
         if (syncedGun == null || syncedGun.isEmpty) {
             return false
         }
-        val activeGun = activeStack.item as? IGun ?: return false
+        val mainGun = mainHand.item as? IGun ?: return false
         val syncedIGun = syncedGun.item as? IGun ?: return false
-        return activeGun.getGunId(activeStack) == syncedIGun.getGunId(syncedGun)
+        return mainGun.getGunId(mainHand) == syncedIGun.getGunId(syncedGun)
     }
 }

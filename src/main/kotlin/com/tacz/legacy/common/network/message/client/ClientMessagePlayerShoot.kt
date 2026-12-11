@@ -44,9 +44,8 @@ public class ClientMessagePlayerShoot() : IMessage, IMessageHandler<ClientMessag
         ctx.serverHandler.player.serverWorld.addScheduledTask {
             // FPV 遥控期间锁定宿主本体，拒绝开火请求。
             if (com.tacz.legacy.common.entity.EntityFpvDrone.isPiloting(player.uniqueID)) return@addScheduledTask
-            val activeStack = IGun.activeGunStack(player)
             val operator = IGunOperator.fromLivingEntity(player)
-            val heldGunId = (activeStack.item as? IGun)?.getGunId(activeStack)
+            val heldGunId = (player.heldItemMainhand.item as? IGun)?.getGunId(player.heldItemMainhand)
             val result = operator.shoot(Supplier { message.pitch }, Supplier { message.yaw }, message.timestamp)
             if (FocusedSmokeRuntime.enabled) {
                 TACZLegacy.logger.info(
@@ -65,13 +64,13 @@ public class ClientMessagePlayerShoot() : IMessage, IMessageHandler<ClientMessag
             }
             // 回传服务端权威结果与最新枪械状态（弹药/发热/锁枪），修复高射速空枪：
             // 客户端据此对齐本地状态、在拒绝时停止连发，避免"开了枪但没子弹实体"。
-            val iGunAfter = activeStack.item as? IGun
-            val ammoAfter = iGunAfter?.getCurrentAmmoCount(activeStack) ?: 0
-            val heatAfter = iGunAfter?.getHeatAmount(activeStack) ?: 0f
-            val lockedAfter = iGunAfter?.isOverheatLocked(activeStack) ?: false
-            val gunIdAfter = iGunAfter?.getGunId(activeStack)?.toString()
-            val barrelAfter = iGunAfter?.hasBulletInBarrel(activeStack) ?: false
-            val useInvAmmoAfter = iGunAfter?.useInventoryAmmo(activeStack) ?: false
+            val iGunAfter = player.heldItemMainhand.item as? IGun
+            val ammoAfter = iGunAfter?.getCurrentAmmoCount(player.heldItemMainhand) ?: 0
+            val heatAfter = iGunAfter?.getHeatAmount(player.heldItemMainhand) ?: 0f
+            val lockedAfter = iGunAfter?.isOverheatLocked(player.heldItemMainhand) ?: false
+            val gunIdAfter = iGunAfter?.getGunId(player.heldItemMainhand)?.toString()
+            val barrelAfter = iGunAfter?.hasBulletInBarrel(player.heldItemMainhand) ?: false
+            val useInvAmmoAfter = iGunAfter?.useInventoryAmmo(player.heldItemMainhand) ?: false
             TACZLegacy.logger.debug(
                 "[AmmoSync] SERVER_SHOOT_DONE result={} gunId={} serverAmmoCount={} barrel={} useInvAmmo={} heat={} locked={}",
                 result, gunIdAfter, ammoAfter, barrelAfter, useInvAmmoAfter, heatAfter, lockedAfter,

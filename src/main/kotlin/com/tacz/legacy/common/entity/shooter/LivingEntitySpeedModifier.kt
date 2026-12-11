@@ -38,7 +38,7 @@ internal object LivingEntitySpeedModifier {
         val speedAttr: IAttributeInstance? = shooter.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED)
         if (speedAttr == null) return
 
-        val mainHand = IGun.activeGunStack(shooter)
+        val mainHand = shooter.heldItemMainhand
         if (mainHand.isEmpty || mainHand.item !is IGun) {
             speedAttr.removeModifier(SPEED_MODIFIER_UUID)
             speedAttr.removeModifier(WEIGHT_SPEED_MODIFIER_UUID)

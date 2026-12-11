@@ -21,9 +21,9 @@ public class ClientMessagePlayerDraw() : IMessage, IMessageHandler<ClientMessage
     override fun onMessage(message: ClientMessagePlayerDraw, ctx: MessageContext): IMessage? {
         val player: EntityPlayerMP = ctx.serverHandler.player
         ctx.serverHandler.player.serverWorld.addScheduledTask {
-            val activeStack = IGun.activeGunStack(player)
-            if (activeStack.item is IGun) {
-                IGunOperator.fromLivingEntity(player).draw(Supplier { activeStack })
+            val mainHandStack = player.heldItemMainhand
+            if (mainHandStack.item is IGun) {
+                IGunOperator.fromLivingEntity(player).draw(Supplier { mainHandStack })
             }
         }
         return null
