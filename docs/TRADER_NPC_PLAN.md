@@ -1,6 +1,6 @@
 # 军需官高阶交易商 NPC 落地拆分方案
 
-> 状态：**M1（实体注册+召唤）/ M2（交易链路）已落地**，路线 A 起步；编译通过、全量测试 0 失败，**尚未提交推送**。摸底日期 2026-12-11。
+> 状态：**M1（实体注册+召唤）/ M2（交易链路）/ M3（清单数据化）已落地**，路线 A 起步；编译通过、全量测试 432 例 0 失败，**尚未提交推送**。摸底日期 2026-12-11。
 > 定位：独立的被动人形交易商，作为**高阶装备交易入口**；不卖图纸（图纸解锁体系已取消）。
 > 对照口径：本地仓 `E:\vip\TACZ-Legacy`；参考 fork `E:\cpu\TACZ-Legacy-Next-master`（仅对照，非上游）。真上游 `MCModderAnchor/TACZ`。
 > 实体定名：**军需官**（内部实体 ID `quartermaster`）；落地类名 `EntityQuartermaster` / `QuartermasterSpawnEggItem`。
@@ -97,12 +97,12 @@
 3. 右键走原版村民交易界面打开；确认服务端 / 客户端交易一致性、关闭界面后实体不残留 customer 引用。
 4. 验收：右键打开界面；买入物足够时可成交并拿到卖出物；货币不足时配方置灰；重复购买不涨价。
 
-### M3 交易清单数据化
-1. 新增交易清单读取器（config 或 json，参照现有枪包 / 配置读取器风格）。
-2. 清单结构：档位（基础 / 高阶）、买入物（最多两类，对齐 `MerchantRecipe` 的 buyItem / buyItem2）、卖出物、数量、是否限购。
-3. 卖出物按运行时注册表解析：枪 / 弹药 / 配件 / 装备（复用 `TACZGunPackRuntimeRegistry` 取 ID 与 stack）。
-4. 预留高阶装备接入位；未实装的高阶物不出现在清单。
-5. 验收：改清单配置即可调整可售物与价格，不需要改实体代码。
+### M3 交易清单数据化 —— 已落地（解析器 + 实体接线 + 默认模板）
+1. 新增交易清单读取器 `common/config/QuartermasterTradeRead.kt`：清单文件 `config/tacz/quartermaster_trades.json`；首次启动 / 缺失 / 损坏时回退内建默认清单并写回默认模板。
+2. 清单结构：档位（`tier`，basic / premium，仅分组标记，原版界面不分区）、买入物（最多两类，对齐 `MerchantRecipe` buyItem / buyItem2）、卖出物、数量、`max_uses`（0 / 缺省=不限购，映射 9999）。
+3. 卖出物按运行时注册表解析：`item` / `gun` / `ammo` / `attachment`；枪栈回填 fireMode / 弹药数 / 膛内弹；解析不到的条目跳过并 warn，不影响其余交易。买入物 MVP 仅支持 `item`，非物品类型的买入条目跳过并 warn。
+4. 预留高阶装备接入位；未实装的高阶物因快照解析为空而自动不出现在清单。
+5. 验收：改清单配置即可调整可售物与价格，不需要改实体代码；只在首次读取时加载一次，不做 reload 命令 / 热重载。
 
 ### M4 行为与外观打磨
 1. 行为：固定站位 / 面向玩家、受击与击杀规则、掉落规则（待拍板）、是否可被推门 / 撞开。
@@ -123,7 +123,7 @@
 | `common/entity/EntityQuartermaster.kt` | 交易商实体类，清原版村民行为，提供交易列表（路线 A 继承 `EntityVillager`） |
 | `common/item/QuartermasterSpawnEggItem.kt` | 刷怪蛋，召唤实体 |
 | `client/renderer/entity/RenderTrader.kt` | 仅路线 B 需要；路线 A 复用原版 `RenderVillager` |
-| `common/config`（或 `resource`）交易清单读取器 | M3 数据化清单解析 |
+| `common/config/QuartermasterTradeRead.kt` | M3 数据化清单解析（JSON 读取 / 注册表解析 / 默认模板写回） |
 
 ### 修改
 | 文件 | 改动 |
@@ -187,7 +187,7 @@
 - [x] 刷怪蛋召唤实体，命名正确，实体被动不攻击、不繁殖、不闲逛。
 - [x] 右键打开交易界面，交易闭环（扣货币 → 发卖出物）正常。
 - [x] 货币不足配方置灰；成交后不涨价、不补价（MVP 内联写死配方，不限购）。
-- [ ] 清单可配置化调整可售物与价格（M3）。
+- [x] 清单可配置化调整可售物与价格（M3，`config/tacz/quartermaster_trades.json`）。
 - [ ] 关闭界面后实体无 customer 残留；实体跨区块 / 卸载无崩溃（待真机实测）。
 - [x] 编译通过；全量测试 0 失败（432 例）。
 - [ ] 成品 reobf 包可在真实 MC / Cleanroom 加载（待真机实测）。
