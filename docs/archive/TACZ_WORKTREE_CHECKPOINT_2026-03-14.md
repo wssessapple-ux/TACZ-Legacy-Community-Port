@@ -119,10 +119,10 @@
 ### 7. 文档同步
 
 涉及文件：
-- `docs/migration_plan/2026-03-10-FOUNDATION-TO-CLIENT-UX.md`
-- `docs/migration_plan/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`
-- `docs/SCOPE_RENDER_MIGRATION_PLAN.md`
-- `docs/AGENT_SCREENSHOT_WORKFLOW.md`
+- `2026-03-10-FOUNDATION-TO-CLIENT-UX.md`
+- `2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`
+- `../SCOPE_RENDER_MIGRATION_PLAN.md`
+- `../AGENT_SCREENSHOT_WORKFLOW.md`
 
 主要内容：
 - 同步记录 3/12–3/13 的 render runtime display、laser beam、shell ejection、scope/optic auto ADS 补证结论。

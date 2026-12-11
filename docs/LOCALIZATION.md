@@ -33,7 +33,7 @@ tooltip.tacz.chunk_loader.desc=Keeps surrounding chunks loaded so remote devices
 
 1. Fork the repository.
 2. Open your language file in `src/main/resources/assets/tacz/lang/`.
-3. Compare it against `en_us.lang` (the source of truth, 331 keys):
+3. Compare it against `en_us.lang` (the source of truth, 481 keys):
    - Fill in any missing keys.
    - Replace values that are still English with your translation.
    - Fix empty values.
@@ -65,39 +65,39 @@ Other standard Minecraft locale codes are welcome as well.
 
 ## Current status
 
-Baseline: `en_us.lang` has **331 keys**. The table below reflects the last audit. "English copy" means the value is still identical to the English baseline and still needs translating.
+Baseline: `en_us.lang` has **481 keys**. The table below reflects the last audit. "English copy" means the value is still identical to the English baseline and still needs translating.
 
 | Locale | File | Keys | Missing keys | Empty values | Still English | Notes |
 |---|---|---:|---:|---:|---:|---|
-| zh_cn | `zh_cn.lang` | 331 | 0 | 0 | 2 | Reference, complete |
-| ja_jp | `ja_jp.lang` | 278 | 53 | 0 | 8 | Mostly translated |
-| ko_kr | `ko_kr.lang` | 278 | 53 | 0 | 7 | Mostly translated |
-| ru_ru | `ru_ru.lang` | 278 | 53 | 0 | 6 | Mostly translated |
-| pl_pl | `pl_pl.lang` | 278 | 53 | 0 | 8 | Mostly translated |
-| vi_vn | `vi_vn.lang` | 278 | 53 | 0 | 8 | Mostly translated |
-| it_it | `it_it.lang` | 278 | 53 | 0 | 10 | Mostly translated |
-| id_id | `id_id.lang` | 278 | 53 | 0 | 17 | Partial |
-| de_de | `de_de.lang` | 278 | 53 | 0 | 16 | Partial |
-| fr_fr | `fr_fr.lang` | 278 | 53 | 0 | 18 | Partial |
-| es_es | `es_es.lang` | 278 | 53 | 1 | 45 | Partial |
-| eu_es | `eu_es.lang` | 278 | 53 | 0 | 45 | Partial |
-| ca_es | `ca_es.lang` | 278 | 53 | 0 | 37 | Partial |
-| uk_ua | `uk_ua.lang` | 278 | 53 | 0 | 38 | Partial |
-| pt_br | `pt_br.lang` | 278 | 53 | 3 | 24 | Partial, has empty values |
-| th_th | `th_th.lang` | 278 | 53 | 1 | 8 | Partial |
-| tr_tr | `tr_tr.lang` | 289 | 53 | 0 | 4 | Partial, has extra legacy keys |
-| zh_tw | `zh_tw.lang` | 278 | 53 | 0 | 2 | Partial |
-| da_dk | `da_dk.lang` | 278 | 53 | 1 | 192 | Mostly unfinished, English placeholders |
+| zh_cn | `zh_cn.lang` | 481 | 0 | 0 | 5 | Reference, complete |
+| zh_tw | `zh_tw.lang` | 481 | 0 | 0 | 5 | Complete |
+| ja_jp | `ja_jp.lang` | 479 | 2 | 0 | 12 | Mostly translated |
+| ko_kr | `ko_kr.lang` | 479 | 2 | 0 | 11 | Mostly translated |
+| ca_es | `ca_es.lang` | 278 | 203 | 0 | 37 | Partial |
+| da_dk | `da_dk.lang` | 278 | 203 | 1 | 192 | Mostly unfinished, English placeholders |
+| de_de | `de_de.lang` | 278 | 203 | 0 | 16 | Partial |
+| es_es | `es_es.lang` | 278 | 203 | 1 | 45 | Partial |
+| eu_es | `eu_es.lang` | 278 | 203 | 0 | 45 | Partial |
+| fr_fr | `fr_fr.lang` | 278 | 203 | 0 | 18 | Partial |
+| id_id | `id_id.lang` | 278 | 203 | 0 | 17 | Partial |
+| it_it | `it_it.lang` | 278 | 203 | 0 | 10 | Partial |
+| pl_pl | `pl_pl.lang` | 278 | 203 | 0 | 8 | Partial |
+| pt_br | `pt_br.lang` | 278 | 203 | 3 | 24 | Partial, has empty values |
+| ru_ru | `ru_ru.lang` | 278 | 203 | 0 | 6 | Partial |
+| th_th | `th_th.lang` | 278 | 203 | 1 | 8 | Partial |
+| tr_tr | `tr_tr.lang` | 289 | 203 | 0 | 4 | Partial, has extra legacy keys |
+| uk_ua | `uk_ua.lang` | 278 | 203 | 0 | 38 | Partial |
+| vi_vn | `vi_vn.lang` | 278 | 203 | 0 | 8 | Partial |
 
-### What the 53 missing keys are
+### What the missing keys are
 
 The legacy locale files predate the newest content. The missing keys fall into these groups:
 
-- **Drone (suicide drone):** civilian / military names, tooltips, lock / cancel / invalid / wrong-dimension messages.
-- **Chunk Loader:** block name, GUI labels (range, status, owner, switch), tooltips.
-- **Creative tab groups:** guns, ammo, attachments and their categories.
-- **Gunsmith table:** filter, missing ingredient, no matching recipe, pack URL, refit buttons, scale controls.
-- **Misc client/render strings:** translucent toggle, overheat HUD label, a few tooltip labels.
+- **advancement（56）**：成就物品名、描述与触发提示。
+- **gui（36）**：枪匠台 / 改装台 / 弹药库等 GUI 标签、按钮、过滤副标题。
+- **tooltip（26）**：枪械 / 配件 / 弹药 / 方块悬浮提示。
+- **message（19）**：聊天栏提示、锁定 / 取消 / 错误维度等消息。
+- **创造栏 / 物品 / 方块 / 实体 / HUD / 配置（其余）**：itemGroup、item、block、tile、entity、hud、config、slot_adapter、key 等说明文案。
 
 When finishing a file, copy these keys from `en_us.lang` and translate them.
 

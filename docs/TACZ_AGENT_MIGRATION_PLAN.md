@@ -12,13 +12,13 @@
 
 ### 2. Foundation 到 Client UX 分册
 
-- `docs/migration_plan/2026-03-10-FOUNDATION-TO-CLIENT-UX.md`
-  - Foundation / Data / Combat / Audio / Client UX / 非 Render 主责的阶段状态。
+- `docs/archive/2026-03-10-FOUNDATION-TO-CLIENT-UX.md`
+  - Foundation / Data / Combat / Audio / Client UX / 非 Render 主责的阶段状态（历史归档）。
 
 ### 3. Render / Validation / Prompts 分册
 
-- `docs/migration_plan/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`
-  - Render / Animation / 视觉 reopen / focused smoke 结论 / Prompt 细分与并行建议。
+- `docs/archive/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`
+  - Render / Animation / 视觉 reopen / focused smoke 结论 / Prompt 细分与并行建议（历史归档）。
 
 ### 4. 工作流规范
 

@@ -9,10 +9,10 @@
 
 1. `docs/migration_plan/MAIN.md`
    - 读全局结构、轨道边界、更新规则、Prompt 路由。
-2. `docs/migration_plan/2026-03-10-FOUNDATION-TO-CLIENT-UX.md`
-   - 读 Foundation / Data / Combat / Audio / Client UX 的详细阶段状态。
-3. `docs/migration_plan/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`
-   - 读 Render 轨道、focused smoke 结论、Prompt 细分与并行协作建议。
+2. `docs/archive/2026-03-10-FOUNDATION-TO-CLIENT-UX.md`
+   - 读 Foundation / Data / Combat / Audio / Client UX 的详细阶段状态（历史归档）。
+3. `docs/archive/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`
+   - 读 Render 轨道、focused smoke 结论、Prompt 细分与并行协作建议（历史归档）。
 4. `docs/TACZ_AGENT_WORKFLOW.md`
    - 读 Agent 交付、阶段报告、文档更新与 handoff 规范。
 
@@ -26,8 +26,8 @@
 | 文档 | 角色 | 什么时候更新 |
 |---|---|---|
 | `docs/migration_plan/MAIN.md` | 稳定入口、轨道边界、更新规则、Prompt 总路由 | 当“分工、顺序、边界、维护规则”变化时 |
-| `docs/migration_plan/2026-03-10-FOUNDATION-TO-CLIENT-UX.md` | Foundation / Data / Combat / Audio / Client UX 的分类分册 | 当这些轨道出现新的阶段性落地、回归、阻塞或验收结论时 |
-| `docs/migration_plan/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md` | Render 轨道、视觉验收、Prompt 细分、并行建议 | 当 Render/Prompt 路由/阶段验收发生变化时 |
+| `docs/archive/2026-03-10-FOUNDATION-TO-CLIENT-UX.md` | Foundation / Data / Combat / Audio / Client UX 的分类分册（历史归档） | 当这些轨道出现新的阶段性落地、回归、阻塞或验收结论时 |
+| `docs/archive/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md` | Render 轨道、视觉验收、Prompt 细分、并行建议（历史归档） | 当 Render/Prompt 路由/阶段验收发生变化时 |
 | `docs/TACZ_AGENT_WORKFLOW.md` | Agent 交付与阶段报告规范 | 当协作规则、报告模板、文档更新流程变化时 |
 | `docs/TACZ_AGENT_MIGRATION_PLAN.md` | 兼容跳板 | 仅在入口或分册导航变化时 |
 
@@ -54,7 +54,7 @@
 ## 通用迁移参考与协作约束
 
 - 行为真值源始终以上游 `TACZ` 为准。
-- 落地到 `1.12.2 Forge` 时，可参考工作区中的 `PrototypeMachinery` 借鉴 API、分层、Gradle/Forge 接线与 Java/Kotlin 混合实现方式。
+- 落地到 `1.12.2 Forge` 时，API、分层、Gradle/Forge 接线与 Java/Kotlin 混合实现方式以真上游 MCModderAnchor/TACZ 为真值源；本地参考 fork `E:\cpu\TACZ-Legacy-Next-master` 仅作对照，不是上游。
 - `1.12.2` 原版源码优先从 `TACZ-Legacy/build/rfg/minecraft-src/java/net/minecraft/**` 阅读。
 - 对应 `1.20.1` 映射源码可优先从 `TACZ/build/tmp/expandedArchives/*sources.jar_*/net/minecraft/**` 阅读。
 - Multi-Agent 环境下优先按**子系统 / 文件集合**划分所有权，避免多个 Agent 同时编辑同一批文件。
@@ -82,20 +82,19 @@
 5. **渲染/动画/客户端资源**
 6. **第三方兼容**
 
-## 当前推荐主攻方向（2026-03-10）
+## 当前主攻方向
 
-详细证据见两个分类分册；这里只保留协调入口层结论：
+详细证据见分类分册与对应 issue；这里只保留协调入口层结论：
 
-1. **Render 剩余子轨优先**
-   - shell ejection
-   - scope / optic parity
-   - laser beam runtime
-   - gun-specific runtime display / material layer
-2. **Combat 剩余 cadence/parity**
-   - heat → RPM / cadence 真实接线
-   - 少量边界 fire-mode / script / gate 收尾
-3. **Client UX 收口**
-   - `GunRefitScreen` 的沉浸式 opening / mask / composition / focus polish
+1. **镜片视觉收尾（优先）**
+   - SDF 兜底暗斑飘移、隔帧失效 / 爆闪定位
+   - 高倍镜 FBO 黑屏攻坚
+2. **旁支 bug 排查**
+   - Cleanroom / 新 Java 环境无声
+   - 子弹坠地 / 重力异常
+   - O 键工作台无反应
+3. **解析器增强**
+   - GLTF 节点层级 / PBR / 蒙皮动画补齐
 4. **第三方兼容排后**
    - JEI / KubeJS 仍不纳入当前主攻批次
 
@@ -172,8 +171,6 @@
 
 - `2026-03-10-FOUNDATION-TO-CLIENT-UX.md`
 - `2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`
-- `2026-03-11-COMPAT-AND-INTEGRATION.md`
-- `2026-03-11-SMOKE-VALIDATION.md`
 
 ## 维护约束
 

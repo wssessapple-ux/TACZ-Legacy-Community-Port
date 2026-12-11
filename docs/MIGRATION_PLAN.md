@@ -10,8 +10,8 @@
 | 文档 | 角色 |
 | --- | --- |
 | [`migration_plan/MAIN.md`](./migration_plan/MAIN.md) | **正式总入口**：轨道边界、推荐顺序、Prompt 总路由、分册维护规则 |
-| [`migration_plan/2026-03-10-FOUNDATION-TO-CLIENT-UX.md`](./migration_plan/2026-03-10-FOUNDATION-TO-CLIENT-UX.md) | Foundation / Data / Combat / Audio / Client UX 分类分册 |
-| [`migration_plan/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`](./migration_plan/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md) | Render / Animation / 视觉验收 / Prompt 细分与并行建议 |
+| [`archive/2026-03-10-FOUNDATION-TO-CLIENT-UX.md`](./archive/2026-03-10-FOUNDATION-TO-CLIENT-UX.md) | Foundation / Data / Combat / Audio / Client UX 分类分册（历史归档） |
+| [`archive/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md`](./archive/2026-03-10-RENDER-VALIDATION-AND-PROMPTS.md) | Render / Animation / 视觉验收 / Prompt 细分与并行建议（历史归档） |
 | [`TACZ_AGENT_MIGRATION_PLAN.md`](./TACZ_AGENT_MIGRATION_PLAN.md) | 兼容跳板页：仅为旧引用保留，**不要再往回堆阶段正文** |
 
 阅读顺序：先 `MAIN.md` 看全局结构与轨道边界，再按要改的轨道进对应分册。
@@ -27,8 +27,8 @@
 
 | 文档 | 主题 |
 | --- | --- |
-| [`TACZ_WORKTREE_CHECKPOINT_2026-03-09.md`](./TACZ_WORKTREE_CHECKPOINT_2026-03-09.md) | 2026-03-09 工作区整理与迭代检查点 |
-| [`TACZ_WORKTREE_CHECKPOINT_2026-03-14.md`](./TACZ_WORKTREE_CHECKPOINT_2026-03-14.md) | 2026-03-14 工作区整理与迭代检查点 |
+| [`archive/TACZ_WORKTREE_CHECKPOINT_2026-03-09.md`](./archive/TACZ_WORKTREE_CHECKPOINT_2026-03-09.md) | 2026-03-09 工作区整理与迭代检查点（历史归档） |
+| [`archive/TACZ_WORKTREE_CHECKPOINT_2026-03-14.md`](./archive/TACZ_WORKTREE_CHECKPOINT_2026-03-14.md) | 2026-03-14 工作区整理与迭代检查点（历史归档） |
 
 ## 4. 配套规范与现状文档
 
