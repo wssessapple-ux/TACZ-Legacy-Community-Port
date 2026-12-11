@@ -539,48 +539,39 @@ addButton(TexturedButton(BUTTON_RESULT_NEXT, guiLeft + 143, guiTop + 171, 96, 6,
         val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
         val packInfo = snapshot.packInfos[recipe.sourceNamespace]
         val x = guiLeft + 6
-        var y = guiTop + 120
+        val top = guiTop + 119
+        val bottom = guiTop + 160
         if (packInfo == null) {
-            TACZAsciiFontHelper.drawString(fontRenderer, I18n.format("gui.tacz.gun_smith_table.error"), x, y, 0xAF0000)
+            TACZAsciiFontHelper.drawString(fontRenderer, I18n.format("gui.tacz.gun_smith_table.error"), x, top, 0xAF0000)
             return
         }
-        TACZAsciiFontHelper.drawString(fontRenderer, namespaceDisplayName(recipe.sourceNamespace), x, y, 0x555555)
-        y += 10
-        TACZAsciiFontHelper.drawString(fontRenderer, "v${packInfo.version}", x, y, 0x555555)
-        y += 10
+        val lines = mutableListOf<String>()
+        lines += "${namespaceDisplayName(recipe.sourceNamespace)} v${packInfo.version}"
         val description = com.tacz.legacy.common.resource.TACZGunPackPresentation.localizedText(snapshot, packInfo.description)
             ?: packInfo.description
         if (description.isNotBlank()) {
-            TACZAsciiFontHelper.listFormattedStringToWidth(fontRenderer, description, 122).take(3).forEach { line ->
-                TACZAsciiFontHelper.drawString(fontRenderer, line, x, y, 0x555555)
-                y += 10
-            }
+            lines += TACZAsciiFontHelper.listFormattedStringToWidth(fontRenderer, description, PACK_INFO_WRAP_WIDTH).take(3)
         }
-        TACZAsciiFontHelper.drawString(
-            fontRenderer,
-            I18n.format("gui.tacz.gun_smith_table.license") + packInfo.license,
-            x,
-            y,
-            0x555555,
-        )
-        y += 10
+        lines += I18n.format("gui.tacz.gun_smith_table.license") + packInfo.license
         if (packInfo.authors.isNotEmpty()) {
-            TACZAsciiFontHelper.drawString(
+            lines += TACZAsciiFontHelper.listFormattedStringToWidth(
                 fontRenderer,
                 I18n.format("gui.tacz.gun_smith_table.authors") + packInfo.authors.joinToString(", "),
-                x,
-                y,
-                0x555555,
-            )
-            y += 10
+                PACK_INFO_WRAP_WIDTH,
+            ).take(2)
         }
-        TACZAsciiFontHelper.drawString(
-            fontRenderer,
-            I18n.format("gui.tacz.gun_smith_table.date") + packInfo.date,
-            x,
-            y,
-            0x555555,
-        )
+        lines += I18n.format("gui.tacz.gun_smith_table.date") + packInfo.date
+
+        // 面板高度有限：整体缩放到 0.5，超出 bottom 区间的行直接截断，避免压到下方改装按钮。
+        val lineHeight = 5
+        val maxLines = (bottom - top) / lineHeight
+        GlStateManager.pushMatrix()
+        GlStateManager.translate(x.toFloat(), top.toFloat(), 0f)
+        GlStateManager.scale(0.5f, 0.5f, 1f)
+        lines.take(maxLines).forEachIndexed { index, line ->
+            TACZAsciiFontHelper.drawString(fontRenderer, line, 0, index * lineHeight * 2, 0x555555)
+        }
+        GlStateManager.popMatrix()
     }
 
     private fun drawPackFilterPanel() {
@@ -847,5 +838,6 @@ addButton(TexturedButton(BUTTON_RESULT_NEXT, guiLeft + 143, guiTop + 171, 96, 6,
         const val RESULTS_PER_PAGE: Int = 6
         const val PACKS_PER_PAGE: Int = 7
         const val MAX_INGREDIENTS: Int = 12
+        const val PACK_INFO_WRAP_WIDTH: Int = 244
     }
 }
