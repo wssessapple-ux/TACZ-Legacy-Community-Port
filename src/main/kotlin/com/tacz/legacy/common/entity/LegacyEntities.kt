@@ -105,6 +105,13 @@ internal object LegacyEntities {
         .tracker(64, 3, true)
         .build()
 
+    internal val QUARTERMASTER: EntityEntry = EntityEntryBuilder.create<EntityQuartermaster>()
+        .entity(EntityQuartermaster::class.java)
+        .id(ResourceLocation(TACZLegacy.MOD_ID, "quartermaster"), 6)
+        .name("quartermaster")
+        .tracker(64, 3, true)
+        .build()
+
     internal fun registerAll(registry: IForgeRegistry<EntityEntry>): Unit {
         registry.register(BULLET)
         registry.register(TARGET_MINECART)
@@ -112,6 +119,7 @@ internal object LegacyEntities {
         registry.register(FPV_DRONE)
         registry.register(GRENADE)
         registry.register(GUN_MOB)
+        registry.register(QUARTERMASTER)
     }
 }
 

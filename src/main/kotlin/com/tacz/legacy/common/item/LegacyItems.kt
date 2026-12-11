@@ -71,6 +71,7 @@ internal object LegacyItems {
     internal val GRENADE: GrenadeItem = GrenadeItem().named("grenade", LegacyCreativeTabs.TACTICAL)
     internal val GUN_MOB_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem().named("gun_mob_spawn_egg", LegacyCreativeTabs.TACTICAL)
     internal val GUN_MOB_ELITE_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem(elite = true).named("gun_mob_elite_spawn_egg", LegacyCreativeTabs.TACTICAL)
+    internal val QUARTERMASTER_EGG: QuartermasterSpawnEggItem = QuartermasterSpawnEggItem().named("quartermaster_spawn_egg", LegacyCreativeTabs.TACTICAL)
     internal val BALLISTIC_VEST: BallisticVestItem = BallisticVestItem().named("ballistic_vest", LegacyCreativeTabs.TACTICAL)
     internal val TAB_ICON: TabIconItem = TabIconItem().apply {
         registryName = ResourceLocation(TACZLegacy.MOD_ID, "tab_icon")
@@ -103,6 +104,7 @@ internal object LegacyItems {
         GRENADE,
         GUN_MOB_EGG,
         GUN_MOB_ELITE_EGG,
+        QUARTERMASTER_EGG,
         BALLISTIC_VEST,
         TAB_ICON,
         GUN_SMITH_TABLE,
