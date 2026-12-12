@@ -20,6 +20,9 @@ internal val DEFAULT_INTERACT_KEY_WHITELIST_BLOCKS: List<String> = listOf(
     "tacz:ammo_storage",
     "tacz:ammo_storage_gold",
     "tacz:ammo_storage_diamond",
+    "tacz:gun_display_case",
+    "tacz:gun_pegboard",
+    "tacz:glow_gun_pegboard",
 )
 
 /** 出厂/空配置回退到内建默认集（老版本配置文件里是空列表，也一并升级）。 */

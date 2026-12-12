@@ -1,13 +1,13 @@
 package com.tacz.legacy.client.renderer.block
 
 import com.tacz.legacy.client.model.LegacyBuiltinBedrockModel
+import com.tacz.legacy.client.renderer.item.TACZGunItemRenderer
 import com.tacz.legacy.common.block.LegacyStatueBlock
 import com.tacz.legacy.common.block.TargetLogic
 import com.tacz.legacy.common.block.entity.StatueTileEntity
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.GlStateManager
 import net.minecraft.client.renderer.OpenGlHelper
-import net.minecraft.client.renderer.block.model.ItemCameraTransforms
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer
 import net.minecraft.item.ItemStack
 import net.minecraftforge.fml.relauncher.Side
@@ -68,10 +68,7 @@ internal class StatueTileEntityRenderer : TileEntitySpecialRenderer<StatueTileEn
             val previousBrightnessY = OpenGlHelper.lastBrightnessY
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f)
             GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
-            Minecraft.getMinecraft().renderItem.renderItem(
-                stack,
-                ItemCameraTransforms.TransformType.FIXED,
-            )
+            TACZGunItemRenderer.renderMountedItem(stack, 0.55f)
             OpenGlHelper.setLightmapTextureCoords(
                 OpenGlHelper.lightmapTexUnit,
                 previousBrightnessX,

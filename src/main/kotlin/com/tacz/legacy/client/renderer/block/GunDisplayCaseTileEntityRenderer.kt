@@ -1,13 +1,11 @@
 package com.tacz.legacy.client.renderer.block
 
+import com.tacz.legacy.client.renderer.item.TACZGunItemRenderer
 import com.tacz.legacy.common.block.LegacyGunDisplayCaseBlock
 import com.tacz.legacy.common.block.LegacyGunDisplayCaseSlotHelper
 import com.tacz.legacy.common.block.entity.GunDisplayCaseTileEntity
-import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.GlStateManager
-import net.minecraft.client.renderer.block.model.ItemCameraTransforms
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer
-import net.minecraft.client.renderer.texture.TextureMap
 import net.minecraft.item.ItemStack
 import net.minecraft.util.EnumFacing
 import net.minecraft.util.math.BlockPos
@@ -79,8 +77,7 @@ internal class GunDisplayCaseTileEntityRenderer : TileEntitySpecialRenderer<GunD
         val lastY = net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY
         net.minecraft.client.renderer.OpenGlHelper.setLightmapTextureCoords(net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit, 240f, 240f)
         try {
-            Minecraft.getMinecraft().renderEngine.bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE)
-            Minecraft.getMinecraft().renderItem.renderItem(stack, ItemCameraTransforms.TransformType.FIXED)
+            TACZGunItemRenderer.renderMountedItem(stack, 0.55f)
         } finally {
             net.minecraft.client.renderer.OpenGlHelper.setLightmapTextureCoords(net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit, lastX, lastY)
         }
