@@ -92,17 +92,14 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
             return
         }
 
-        // 副手枪械显示开关：offhand_show 为布尔 false 时不再绘制副手的枪模型。
-        // 不能只看 FIRST_PERSON_LEFT_HAND：左手模式下副手的 transform 会变成 RIGHT_HAND，
-        // 只看 transform 会漏掉；这里用“渲染的栈就是本地玩家副手栈”判断，并限制在手部上下文，
-        // 避免把物品栏里的副手图标也一起隐藏。
+        // 副手不参与枪械展示：手部上下文里渲染栈就是本地玩家副手栈时直接跳过，
+        // 物品栏/展示框等非手部上下文仍按普通物品模型渲染槽位图标。
         val localPlayer = Minecraft.getMinecraft().player
-        val isHeldOffhand = localPlayer != null && stack === localPlayer.heldItemOffhand
         val isHandContext = transformType == ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND ||
             transformType == ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND ||
             transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_LEFT_HAND ||
             transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_RIGHT_HAND
-        if (isHandContext && isHeldOffhand && !display.offhandShow.isVisible) {
+        if (isHandContext && localPlayer != null && stack === localPlayer.heldItemOffhand) {
             return
         }
 
@@ -217,7 +214,7 @@ internal object TACZGunItemRenderer : TileEntityItemStackRenderer() {
             val localPlayer = Minecraft.getMinecraft().player
             val isLocalThirdPerson = transformType == ItemCameraTransforms.TransformType.THIRD_PERSON_RIGHT_HAND &&
                 localPlayer != null &&
-                (stack === localPlayer.heldItemMainhand || stack === localPlayer.heldItemOffhand)
+                stack === localPlayer.heldItemMainhand
             // 按"渲染栈实例 === 实体主手栈"匹配窗口内开火的射手（本机 F5 + 远端玩家）；
             // 掉落物/展示框等无持有者匹配 → 不放行，特效不会画到无关枪械上。
             val renderContextEntity = com.tacz.legacy.client.model.functional.MuzzleFlashRender.findRecentShotEntity(stack)
