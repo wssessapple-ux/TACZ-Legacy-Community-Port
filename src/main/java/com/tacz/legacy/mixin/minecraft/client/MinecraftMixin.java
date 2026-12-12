@@ -26,7 +26,7 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "clickMouse", at = @At("HEAD"), cancellable = true)
     private void tacz$cancelGunClickMouse(CallbackInfo ci) {
-        if (tacz$shouldSuppressGunLeftClick() || tacz$isFpvActive()) {
+        if (tacz$isMainHandHoldingGun() || tacz$isFpvActive()) {
             ci.cancel();
         }
     }
@@ -41,7 +41,7 @@ public abstract class MinecraftMixin {
             ci.cancel();
             return;
         }
-        if (!leftClick || !tacz$shouldSuppressGunLeftClick()) {
+        if (!leftClick || !tacz$isMainHandHoldingGun()) {
             return;
         }
         if (minecraft.playerController != null) {
@@ -59,7 +59,7 @@ public abstract class MinecraftMixin {
     @Inject(method = "rightClickMouse", at = @At("HEAD"), cancellable = true)
     private void tacz$cancelGunRightClickMouse(CallbackInfo ci) {
         Minecraft minecraft = (Minecraft) (Object) this;
-        if (tacz$shouldSuppressGunLeftClick()) {
+        if (tacz$isMainHandHoldingGun()) {
             if (minecraft.player != null && minecraft.playerController != null) {
                 ItemStack offhand = minecraft.player.getHeldItemOffhand();
                 if (!offhand.isEmpty() && OffhandTacticalItems.INSTANCE.isUsable(offhand)) {
@@ -85,7 +85,7 @@ public abstract class MinecraftMixin {
     }
 
     @Unique
-    private boolean tacz$shouldSuppressGunLeftClick() {
+    private boolean tacz$isMainHandHoldingGun() {
         Minecraft minecraft = (Minecraft) (Object) this;
         EntityPlayerSP player = minecraft.player;
         if (player == null || minecraft.currentScreen != null || !minecraft.inGameHasFocus) {
