@@ -2,9 +2,11 @@ package com.tacz.legacy.mixin.minecraft.client;
 
 import com.tacz.legacy.api.item.IGun;
 import com.tacz.legacy.client.fpv.FpvController;
+import com.tacz.legacy.common.item.OffhandTacticalItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumHand;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -50,16 +52,24 @@ public abstract class MinecraftMixin {
 
     // [0.6.4-REV] 持枪右键拦截：原版 rightClickMouse 会触发 use/放方块/用物品，持枪时右键应归 TACZ 瞄准
     // (AIM 键绑定，不经过 rightClickMouse)。QA 反馈'拿着枪右键能使用 Minecraft 基础键位功能'，补齐此拦截。
+    // A 档副手道具位：主手仍拦着原版 use；副手若是战术道具（手雷/无人机/FPV），手动代调副手右键后再拦，
+    // 让副手道具可触发，枪本身不进入副手操作链路。
     // FPV 遥控期间：右键直接作为退出/召回指令发给服务端（普通右键=悬停退出，潜行右键=召回），
     // 不再依赖主手是否还拿着无人机本体，随后拦掉原版物品使用。
     @Inject(method = "rightClickMouse", at = @At("HEAD"), cancellable = true)
     private void tacz$cancelGunRightClickMouse(CallbackInfo ci) {
+        Minecraft minecraft = (Minecraft) (Object) this;
         if (tacz$shouldSuppressGunLeftClick()) {
+            if (minecraft.player != null && minecraft.playerController != null) {
+                ItemStack offhand = minecraft.player.getHeldItemOffhand();
+                if (!offhand.isEmpty() && OffhandTacticalItems.INSTANCE.isUsable(offhand)) {
+                    minecraft.playerController.processRightClick(minecraft.player, minecraft.world, EnumHand.OFF_HAND);
+                }
+            }
             ci.cancel();
             return;
         }
         if (tacz$isFpvActive()) {
-            Minecraft minecraft = (Minecraft) (Object) this;
             // 召回判定读按键绑定的物理按下态，不读 player.isSneaking()：
             // FpvController.onClientTick 每 tick 会把 movementInput.sneak 清零，实体潜行标志同步不上。
             boolean recall = minecraft.gameSettings != null

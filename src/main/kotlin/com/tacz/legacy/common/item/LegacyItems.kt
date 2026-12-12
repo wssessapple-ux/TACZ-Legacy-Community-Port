@@ -1328,3 +1328,16 @@ internal class TabIconItem : Item() {
         // 刻意留空：不向任何物品列表收录
     }
 }
+
+/**
+ * 副手可用的战术道具判定（A 档副手道具位）。
+ *
+ * 只收录单次触发、独立于枪械状态机的物品：手雷 / 无人机 / FPV 侦察机。
+ * 枪、方块、食物药水等原版消耗品不在此列；副手不进入枪械射击/换弹/瞄准链路。
+ */
+public object OffhandTacticalItems {
+    public fun isUsable(stack: ItemStack): Boolean {
+        val item = stack.item ?: return false
+        return item is GrenadeItem || item is DroneItem || item is FpvDroneItem
+    }
+}
