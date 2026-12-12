@@ -63,7 +63,13 @@ public abstract class MinecraftMixin {
             if (minecraft.player != null && minecraft.playerController != null) {
                 ItemStack offhand = minecraft.player.getHeldItemOffhand();
                 if (!offhand.isEmpty() && OffhandTacticalItems.INSTANCE.isUsable(offhand)) {
-                    minecraft.playerController.processRightClick(minecraft.player, minecraft.world, EnumHand.OFF_HAND);
+                    // HEAD 注入跳过了原版 rightClickDelayTimer=4，这里用本地 200ms（≈4 tick）
+                    // 冷却复刻原版右键节流，避免按住右键时副手道具被每 tick 重复 use。
+                    long now = System.currentTimeMillis();
+                    if (now - tacz$lastOffhandUseMs >= 200L) {
+                        tacz$lastOffhandUseMs = now;
+                        minecraft.playerController.processRightClick(minecraft.player, minecraft.world, EnumHand.OFF_HAND);
+                    }
                 }
             }
             ci.cancel();
@@ -78,6 +84,9 @@ public abstract class MinecraftMixin {
             ci.cancel();
         }
     }
+
+    @Unique
+    private long tacz$lastOffhandUseMs = 0L;
 
     @Unique
     private boolean tacz$isFpvActive() {
