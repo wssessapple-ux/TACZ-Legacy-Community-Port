@@ -32,7 +32,7 @@ import com.tacz.legacy.client.renderer.entity.RenderFpvDrone
 import com.tacz.legacy.client.renderer.entity.RenderGrenade
 import com.tacz.legacy.client.renderer.entity.RenderGunMob
 import com.tacz.legacy.client.renderer.entity.RenderKineticBullet
-import net.minecraft.client.renderer.entity.RenderVillager
+import com.tacz.legacy.client.renderer.entity.RenderQuartermaster
 import com.tacz.legacy.client.renderer.item.GrenadeItemRenderer
 import com.tacz.legacy.client.renderer.item.TACZAmmoItemRenderer
 import com.tacz.legacy.client.renderer.item.TACZAttachmentItemRenderer
@@ -135,10 +135,10 @@ internal class ClientProxy : CommonProxy() {
             EntityGunMob::class.java,
             IRenderFactory { manager -> RenderGunMob(manager) },
         )
-        // 军需官：路线 A 复用原版村民模型与渲染。
+        // 军需官：专属人形渲染器 + 军官制服贴图，不再套原版村民模型。
         RenderingRegistry.registerEntityRenderingHandler(
             EntityQuartermaster::class.java,
-            IRenderFactory { manager -> RenderVillager(manager) },
+            IRenderFactory { manager -> RenderQuartermaster(manager) },
         )
         // S6 F17：挂板染色模型（正常/dyed 双模型按 unlisted COLOR 切换）。
         net.minecraftforge.client.model.ModelLoaderRegistry.registerLoader(

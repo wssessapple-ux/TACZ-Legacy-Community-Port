@@ -135,28 +135,36 @@ internal object QuartermasterTradeRead {
 
     /** 运行时回退清单（文件缺失 / 损坏时使用，直接构造栈，不再走注册表二次解析）。 */
     private fun defaultEntries(): List<TradeEntry> = listOf(
+        // 基础物资档：收生存物资，换常用战术物资。
         TradeEntry(
-            buy1 = ItemStack(Items.WHEAT, 32),
+            buy1 = ItemStack(Items.WHEAT, 16),
             buy2 = null,
-            sell = ItemStack(Items.ARROW, 16),
+            sell = ItemStack(LegacyItems.GRENADE, 2),
             maxUses = UNLIMITED_USES,
         ),
         TradeEntry(
-            buy1 = ItemStack(Items.IRON_INGOT, 8),
-            buy2 = ItemStack(Items.LEATHER, 4),
+            buy1 = ItemStack(Items.IRON_INGOT, 6),
+            buy2 = ItemStack(Items.LEATHER, 3),
             sell = ItemStack(LegacyItems.BALLISTIC_VEST),
             maxUses = UNLIMITED_USES,
         ),
+        TradeEntry(
+            buy1 = ItemStack(Items.LEATHER, 8),
+            buy2 = null,
+            sell = ItemStack(LegacyItems.DRONE_CIVILIAN),
+            maxUses = UNLIMITED_USES,
+        ),
+        // 绿宝石高阶档：收绿宝石，换高阶军需装备。
         TradeEntry(
             buy1 = ItemStack(Items.EMERALD, 6),
             buy2 = null,
-            sell = ItemStack(LegacyItems.GRENADE),
+            sell = ItemStack(LegacyItems.DRONE_MILITARY),
             maxUses = UNLIMITED_USES,
         ),
         TradeEntry(
-            buy1 = ItemStack(Items.EMERALD, 12),
+            buy1 = ItemStack(Items.EMERALD, 10),
             buy2 = null,
-            sell = ItemStack(LegacyItems.BALLISTIC_VEST),
+            sell = ItemStack(LegacyItems.FPV_DRONE),
             maxUses = UNLIMITED_USES,
         ),
     )
@@ -164,27 +172,46 @@ internal object QuartermasterTradeRead {
     private fun defaultTemplate(): JsonRoot = JsonRoot(
         trades = listOf(
             JsonTrade(
-                buy = JsonStack(type = "item", id = "minecraft:wheat", count = 32),
+                buy = JsonStack(type = "item", id = "minecraft:wheat", count = 16),
                 buySecond = null,
-                sell = JsonStack(type = "item", id = "minecraft:arrow", count = 16),
+                sell = JsonStack(type = "item", id = "tacz:grenade", count = 2),
                 maxUses = UNLIMITED_USES,
             ),
             JsonTrade(
-                buy = JsonStack(type = "item", id = "minecraft:iron_ingot", count = 8),
-                buySecond = JsonStack(type = "item", id = "minecraft:leather", count = 4),
+                buy = JsonStack(type = "item", id = "minecraft:iron_ingot", count = 6),
+                buySecond = JsonStack(type = "item", id = "minecraft:leather", count = 3),
                 sell = JsonStack(type = "item", id = "tacz:ballistic_vest", count = 1),
+                maxUses = UNLIMITED_USES,
+            ),
+            JsonTrade(
+                buy = JsonStack(type = "item", id = "minecraft:leather", count = 8),
+                buySecond = null,
+                sell = JsonStack(type = "item", id = "tacz:drone_civilian", count = 1),
                 maxUses = UNLIMITED_USES,
             ),
             JsonTrade(
                 buy = JsonStack(type = "item", id = "minecraft:emerald", count = 6),
                 buySecond = null,
-                sell = JsonStack(type = "item", id = "tacz:grenade", count = 1),
+                sell = JsonStack(type = "item", id = "tacz:drone_military", count = 1),
                 maxUses = UNLIMITED_USES,
             ),
             JsonTrade(
+                buy = JsonStack(type = "item", id = "minecraft:emerald", count = 10),
+                buySecond = null,
+                sell = JsonStack(type = "item", id = "tacz:fpv_drone", count = 1),
+                maxUses = UNLIMITED_USES,
+            ),
+            // 高阶枪 / 配件示例：ID 须与当前枪包匹配，匹配不上的条目会自动跳过。
+            JsonTrade(
                 buy = JsonStack(type = "item", id = "minecraft:emerald", count = 12),
                 buySecond = null,
-                sell = JsonStack(type = "item", id = "tacz:ballistic_vest", count = 1),
+                sell = JsonStack(type = "attachment", id = "tacz:scope_amg_10", count = 1),
+                maxUses = UNLIMITED_USES,
+            ),
+            JsonTrade(
+                buy = JsonStack(type = "item", id = "minecraft:emerald", count = 24),
+                buySecond = null,
+                sell = JsonStack(type = "gun", id = "tacz:m107", count = 1),
                 maxUses = UNLIMITED_USES,
             ),
         ),

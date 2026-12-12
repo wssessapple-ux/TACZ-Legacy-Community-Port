@@ -29,7 +29,7 @@ import net.minecraft.world.World
  * 行为约束：
  * - 成年、不可繁殖（移除繁殖 AI，[createChild] 返回 null，关闭繁殖意愿）。
  * - 站桩交易：只保留游泳与看向交易玩家的 AI，移除闲逛 / 开门 / 避怪 / 耕作 / 跟随傀儡。
- * - 免疫一切伤害（含枪击），交易商不会被打死。
+ * - 只免疫枪械子弹直伤；近战、摔落、爆炸、手雷、无人机、怪物攻击等其余伤害正常结算。
  * - 交易清单由 [QuartermasterTradeRead] 从配置文件解析，不走原版职业默认交易。
  */
 internal class EntityQuartermaster(world: World) : EntityVillager(world) {
@@ -63,8 +63,9 @@ internal class EntityQuartermaster(world: World) : EntityVillager(world) {
     /** 交易商不繁殖。 */
     override fun createChild(other: EntityAgeable): EntityVillager? = null
 
-    /** 免疫枪击与一切伤害，交易商不会被打死。 */
-    override fun isEntityInvulnerable(source: DamageSource): Boolean = true
+    /** 仅免疫枪械子弹直伤（子弹实体即伤害源）；其余伤害放行走原版结算。 */
+    override fun isEntityInvulnerable(source: DamageSource): Boolean =
+        source.immediateSource is EntityKineticBullet
 
     override fun getDisplayName(): ITextComponent =
         TextComponentTranslation("entity.tacz.quartermaster.name")
