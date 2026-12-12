@@ -1,19 +1,67 @@
 # Localization Guide
 
-TACZ-Legacy pulls every player-facing string from language files. Adding or finishing a language **does not require any code change** — it is one plain text file, submitted through a Pull Request.
+TACZ-Legacy pulls every player-facing string from plain text language files. Adding or finishing a language **does not require any code change** — it is one plain text file, submitted through a Pull Request.
 
 - **Mod:** unofficial 1.12.2 Forge port of TaCZ
 - **License:** GPL-3.0
 - **Language files:** `src/main/resources/assets/tacz/lang/`
-- **Baseline:** `en_us.lang` has **484 keys** and is the source of truth.
+- **Baseline:** `en_us.lang` has **484 keys** (deduplicated) and is the source of truth.
+- **Shipped locales:** **23** language files, all at full 484-key coverage.
 
-## Stage 1 language overhaul
+---
 
-The localization was reworked in a first pass. The legacy locale files predated the newest content, so each partial language was missing the same set of newly added keys (advancements, GUI labels, tooltips, messages, creative tabs, items, blocks, entities, HUD entries, config and slot-adapter strings).
+## Supported languages
 
-- Missing keys were back-filled and verified against the English baseline: full coverage, placeholder/color-code consistency, no empty values for the back-filled entries.
-- **20 languages are now complete at 484 keys** (see table below); every shipped locale reaches full baseline coverage.
-- A second pass will polish leftover English values and empty legacy slots; a third pass will add brand-new languages.
+All 23 files reach full 484-key coverage (every baseline key has a translated value; placeholders and `§` color codes are aligned to the English file). They are split into two support states:
+
+### Verified in-game
+
+These are **fully supported and have been tested in the actual client with no known issues**. At present only English and Chinese fall in this group.
+
+| Locale | Language | File | Keys | Status |
+|---|---|---|---:|---|
+| `en_us` | English (US) | `en_us.lang` | 484 | Verified in-game (baseline) |
+| `zh_cn` | Chinese (Simplified) | `zh_cn.lang` | 484 | Verified in-game |
+| `zh_tw` | Chinese (Traditional) | `zh_tw.lang` | 484 | Verified in-game |
+
+### Translated only — pending native / player testing
+
+The languages below have a complete translation, but **have not yet been verified by a native speaker or by players in-game**. Wording, terminology, and in some cases script shaping / layout may need revisions based on feedback. Treat them as usable but not yet confirmed.
+
+| Locale | Language | File | Keys | Status |
+|---|---|---|---:|---|
+| `ar_sa` | Arabic | `ar_sa.lang` | 484 | Translated only, needs testing |
+| `ca_es` | Catalan | `ca_es.lang` | 484 | Translated only, needs testing |
+| `da_dk` | Danish | `da_dk.lang` | 484 | Translated only, needs testing |
+| `de_de` | German | `de_de.lang` | 484 | Translated only, needs testing |
+| `es_es` | Spanish | `es_es.lang` | 484 | Translated only, needs testing |
+| `eu_es` | Basque | `eu_es.lang` | 484 | Translated only, needs testing |
+| `fr_fr` | French | `fr_fr.lang` | 484 | Translated only, needs testing |
+| `hi_in` | Hindi | `hi_in.lang` | 484 | Translated only, needs testing |
+| `id_id` | Indonesian | `id_id.lang` | 484 | Translated only, needs testing |
+| `it_it` | Italian | `it_it.lang` | 484 | Translated only, needs testing |
+| `ja_jp` | Japanese | `ja_jp.lang` | 484 | Translated only, needs testing |
+| `ko_kr` | Korean | `ko_kr.lang` | 484 | Translated only, needs testing |
+| `nl_nl` | Dutch | `nl_nl.lang` | 484 | Translated only, needs testing |
+| `pl_pl` | Polish | `pl_pl.lang` | 484 | Translated only, needs testing |
+| `pt_br` | Portuguese (Brazil) | `pt_br.lang` | 484 | Translated only, needs testing |
+| `ru_ru` | Russian | `ru_ru.lang` | 484 | Translated only, needs testing |
+| `th_th` | Thai | `th_th.lang` | 484 | Translated only, needs testing |
+| `tr_tr` | Turkish | `tr_tr.lang` | 484 | Translated only, needs testing |
+| `uk_ua` | Ukrainian | `uk_ua.lang` | 484 | Translated only, needs testing |
+| `vi_vn` | Vietnamese | `vi_vn.lang` | 484 | Translated only, needs testing |
+
+> **How to read the status**
+> - **Verified in-game** — confirmed working in a real client; no known display or wording problems.
+> - **Translated only, needs testing** — the translation is complete, but it still awaits a native speaker and real players to review it inside the game. If you speak one of these languages and find a bad string, open an issue or a Pull Request.
+
+### Notes on merged or limited locales
+
+- **Malay (`ms_my`) is merged into `id_id`.** The two are mutually intelligible, so no standalone Malay file is shipped; Malay-speaking players select Indonesian.
+- **Arabic / Hindi shaping:** Minecraft 1.12.2 has limited BIDI and Devanagari glyph-combining support. Even after a wording pass, right-to-left layout and conjunct rendering may not match a modern game client exactly.
+- A few values are kept in English on purpose: brand names, weapon model names, achievement / meme titles, command names, and IDs (see rule 5 below).
+
+---
 
 ## How it works
 
@@ -25,63 +73,62 @@ tooltip.tacz.chunk_loader.desc=Keeps surrounding chunks loaded so remote devices
 
 - The part **before** `=` is the translation key — **never change it**.
 - The part **after** `=` is the translated text — this is what you edit.
-- On 1.12.2 only the **`.lang`** files are loaded. The `.json` files in the same folder are kept for the next-gen port and are **not read by this version** — do not edit them for 1.12.2.
 
-## Rules
+**Only `.lang` files are loaded by this version.** The `.json` files in the same folder are a parallel copy kept for the next-gen port and are **not read by 1.12.2** — do not edit them for this version.
+
+### Key categories
+
+The 484 baseline keys are grouped by their prefix. New content usually adds keys under one of these existing prefixes.
+
+| Prefix | Count | Content |
+|---|---:|---|
+| `tooltip` | 102 | Gun / attachment / ammo / block / item hover descriptions and traits |
+| `config` | 91 | Client and gameplay configuration options and descriptions |
+| `gui` | 83 | Workbench / refit / ammo storage / chunk loader screen labels, buttons, hints |
+| `advancement` | 56 | Advancement titles and descriptions |
+| `message` | 37 | Chat messages, lock/unlock, lock-on, FPV drone, errors |
+| `itemGroup` | 21 | Creative tab labels |
+| `item` | 19 | Item names |
+| `key` | 13 | Keybinding descriptions |
+| `commands` | 12 | In-game command feedback |
+| `tile` | 10 | Tile-entity block names |
+| `entity` | 9 | Entity display names |
+| `block` | 7 | Block names |
+| `tacz` | 7 | Miscellaneous mod strings |
+| `toast` | 4 | Toast notifications |
+| `painting` | 4 | Painting / poster titles |
+| `hud` | 2 | On-screen HUD text |
+| `death` | 2 | Death messages |
+| `jei` | 2 | JEI integration labels |
+| `subtitle` | 2 | Sound subtitles |
+| `custom` | 1 | Custom ad-hoc string |
+
+---
+
+## Translation rules
 
 1. **Keep keys untouched.** Copy the key exactly, including dots and capitalization.
 2. **Keep formatting codes.** Leave `§` color codes (e.g. `§a`, `§7`, `§c`) exactly where they are.
 3. **Keep placeholders.** Leave `%s`, `%d` (and their order) unchanged; they are filled in by the game.
 4. **Match the English file 1:1.** Do not add or remove lines. If a key has no translation yet, copy it from `en_us.lang` first, then translate the value.
-5. **Do not translate proper names.** Mod names, item IDs, gun names that are already brand names, and command names stay as-is.
+5. **Do not translate proper names.** Mod names, item IDs, gun model names that are already brand names, achievement titles, and command names stay as-is.
 6. **Encoding:** files are UTF-8 without BOM, one `key=value` per line, CRLF line endings, `#` starts a comment.
 
-## Current status
+---
 
-Baseline: `en_us.lang` = **484 keys**. "Missing" = keys present in the baseline but absent in this file.
+## Status and roadmap
 
-| Locale | Language | File | Keys | Missing | Status |
-|---|---|---|---:|---:|---|
-| `en_us` | English (US) | `en_us.lang` | 484 | 0 | Complete (reference) |
-| `zh_cn` | Chinese (Simplified) | `zh_cn.lang` | 484 | 0 | Complete |
-| `zh_tw` | Chinese (Traditional) | `zh_tw.lang` | 484 | 0 | Complete |
-| `de_de` | German | `de_de.lang` | 484 | 0 | Complete |
-| `fr_fr` | French | `fr_fr.lang` | 484 | 0 | Complete |
-| `es_es` | Spanish | `es_es.lang` | 484 | 0 | Complete |
-| `pt_br` | Portuguese (Brazil) | `pt_br.lang` | 484 | 0 | Complete |
-| `it_it` | Italian | `it_it.lang` | 484 | 0 | Complete |
-| `ru_ru` | Russian | `ru_ru.lang` | 484 | 0 | Complete |
-| `uk_ua` | Ukrainian | `uk_ua.lang` | 484 | 0 | Complete |
-| `pl_pl` | Polish | `pl_pl.lang` | 484 | 0 | Complete |
-| `id_id` | Indonesian | `id_id.lang` | 484 | 0 | Complete |
-| `ja_jp` | Japanese | `ja_jp.lang` | 484 | 0 | Complete |
-| `ko_kr` | Korean | `ko_kr.lang` | 484 | 0 | Complete |
-| `ca_es` | Catalan | `ca_es.lang` | 484 | 0 | Complete |
-| `da_dk` | Danish | `da_dk.lang` | 484 | 0 | Complete |
-| `eu_es` | Basque | `eu_es.lang` | 484 | 0 | Complete |
-| `th_th` | Thai | `th_th.lang` | 484 | 0 | Complete |
-| `tr_tr` | Turkish | `tr_tr.lang` | 484 | 0 | Complete, legacy extra keys |
-| `vi_vn` | Vietnamese | `vi_vn.lang` | 484 | 0 | Complete |
+- **Stage 1 — Back-fill missing keys (done):** restored full 484-key coverage across every shipped locale; verified placeholders, color codes, and coverage.
+- **Stage 2 — Polish leftover copy (done, partially):** replaced values still identical to English, filled empty slots, and aligned terminology across the existing languages.
+- **Stage 3 — New languages (done):** added Dutch, Arabic, and Hindi at full 484-key coverage.
 
-> Some complete files still contain a few leftover English or empty legacy values; these are tracked for the polish pass (Stage 2) and do not count as missing keys.
+**Open items**
 
-### What the missing keys are
+- The "Translated only" languages await review by a native speaker and real players in-game; reported wording, terminology, or layout issues should be fixed through issues / Pull Requests.
+- Verify on a real client that every locale appears in the in-game language dropdown; if a locale is not listed, fall back to merging it into an existing nearby language rather than shipping an unused file.
+- Arabic and Hindi in particular may show limited BIDI / Devanagari shaping on 1.12.2.
 
-The partial locale files predate the newest content. The missing keys fall into these groups:
-
-- **advancement（56）**：成就物品名、描述与触发提示。
-- **gui（36）**：枪匠台 / 改装台 / 弹药库等 GUI 标签、按钮、过滤副标题。
-- **tooltip（26）**：枪械 / 配件 / 弹药 / 方块悬浮提示。
-- **message（19）**：聊天栏提示、锁定 / 取消 / 错误维度等消息。
-- **itemGroup / item / block / tile / entity / hud / config / slot_adapter / key（69）**：创造栏、物品、方块、实体、HUD、配置与适配器说明文案。
-
-When finishing a file, copy these keys from `en_us.lang` and translate them.
-
-## Roadmap
-
-- **Stage 1 — Back-fill missing keys (done):** restore full 484-key coverage for the languages above; verify placeholders, color codes and coverage.
-- **Stage 2 — Polish leftover copy:** replace values still identical to English, fill empty slots, align terminology across languages.
-- **Stage 3 — New languages:** add fully translated locales (planned: Arabic, Hindi, Malay, Dutch), copied from `en_us.lang` as a 484-key template.
+---
 
 ## Contributing
 
@@ -98,7 +145,7 @@ When finishing a file, copy these keys from `en_us.lang` and translate them.
 ### Add a new language
 
 1. Fork the repository.
-2. Copy `en_us.lang` to `<locale>.lang` using the Minecraft locale code (see table below).
+2. Copy `en_us.lang` to `<locale>.lang` using the Minecraft locale code (see the table above).
 3. Translate every value after `=`.
 4. Open a Pull Request.
 
@@ -116,8 +163,12 @@ When finishing a file, copy these keys from `en_us.lang` and translate them.
 | `eu_es` | Basque | `vi_vn` | Vietnamese |
 | `fr_fr` | French | `id_id` | Indonesian |
 | `it_it` | Italian | `ja_jp` | Japanese |
+| `ar_sa` | Arabic | `hi_in` | Hindi |
+| `nl_nl` | Dutch | `—` | — |
 
 Other standard Minecraft locale codes are welcome as well.
+
+---
 
 ## Credit
 

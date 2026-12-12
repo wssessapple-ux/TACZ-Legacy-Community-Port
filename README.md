@@ -20,6 +20,14 @@
 
 ---
 
+### 🌐 语言支持
+
+- **完全支持（已在游戏内实测）**：**简体中文、繁体中文、英文**。界面文案已在真实客户端验证，无显示与文案问题。
+- **仅翻译（待母语者 / 玩家测试）**：另有 **20 种语言**已完成全量翻译，但尚未经母语者或玩家在游戏内复核；措辞、术语、个别文字排版可能需要根据反馈修订。如果你熟悉其中某门语言并发现问题，欢迎提 Issue 或 PR 参与校对。
+- 全部语言文件共 **23 个**、覆盖 **484 个**界面键；完整语种清单、翻译规则与贡献方式见 [LOCALIZATION.md](./docs/LOCALIZATION.md)。
+
+---
+
 ### ✨ 0.8.0-Beta（基建版：VBO 缓存 · OBJ/glTF 网格解析 · 离线烘焙；附手雷 / 防弹衣 / 击杀播报）
 
 - **模型解析与 VBO 缓存**：接入自研 OBJ 解析器与 glTF 网格解析，抽成静态网格中间表示；静态网格支持多材质分组、按组绑纹理，Bedrock 静态场景离线烘焙接入 VBO；重复渲染少走一遍重建，带状态机降级与同源变换。
@@ -302,6 +310,7 @@ gradlew.bat build
 - 迁移蓝图：`docs/MIGRATION_PLAN.md`
 - 架构与渲染蓝图：`docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md`
 - 资产与第三方组件清单：[docs/ASSETS.md](./docs/ASSETS.md)
+- 语言本地化指南：[docs/LOCALIZATION.md](./docs/LOCALIZATION.md)
 - Copilot 协作指引：`.github/copilot-instructions.md`
 
 ---
