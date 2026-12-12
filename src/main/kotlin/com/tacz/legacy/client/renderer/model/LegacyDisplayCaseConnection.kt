@@ -4,6 +4,7 @@ import net.minecraft.block.state.IBlockState
 import net.minecraft.client.renderer.block.model.BakedQuad
 import net.minecraft.client.renderer.block.model.IBakedModel
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms
+import net.minecraft.client.renderer.block.model.ModelResourceLocation
 import net.minecraft.client.renderer.block.model.ItemOverrideList
 import net.minecraft.client.renderer.texture.TextureAtlasSprite
 import net.minecraft.client.renderer.vertex.VertexFormat
@@ -153,7 +154,12 @@ public object LegacyDisplayCaseConnection {
             // 连接矩阵是代码常量，无需响应资源重载。
         }
 
-        override fun accepts(modelLocation: ResourceLocation): Boolean = isModelLocation(modelLocation)
+        override fun accepts(modelLocation: ResourceLocation): Boolean {
+            if (!isModelLocation(modelLocation)) return false
+            // 物品 inventory 变体由 models/item/gun_display_case.json（上游线框图标模型）渲染，不接管。
+            val variant = (modelLocation as? ModelResourceLocation)?.getVariant()
+            return variant != "inventory"
+        }
 
         override fun loadModel(modelLocation: ResourceLocation): IModel = ConnectedCaseModel()
     }

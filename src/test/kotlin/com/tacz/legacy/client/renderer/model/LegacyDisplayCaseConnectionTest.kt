@@ -55,5 +55,7 @@ class LegacyDisplayCaseConnectionTest {
         // ModelResourceLocation 裸名 `gun_display_case` 属本柜根模型（第二分支），接受；其它方块名拒绝。
         assertTrue(loader.accepts(ModelResourceLocation(ResourceLocation("tacz", "gun_display_case"), "facing=north,locked=true")))
         assertFalse(loader.accepts(ModelResourceLocation(ResourceLocation("tacz", "gun_pegboard"), "facing=north")))
+        // 物品 inventory 变体放行，走物品线框图标模型，不被连接组合模型接管。
+        assertFalse(loader.accepts(ModelResourceLocation(ResourceLocation("tacz", "gun_display_case"), "inventory")))
     }
 }
