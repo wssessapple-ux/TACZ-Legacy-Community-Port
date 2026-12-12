@@ -11,10 +11,9 @@ TACZ-Legacy pulls every player-facing string from language files. Adding or fini
 
 The localization was reworked in a first pass. The legacy locale files predated the newest content, so each partial language was missing the same set of newly added keys (advancements, GUI labels, tooltips, messages, creative tabs, items, blocks, entities, HUD entries, config and slot-adapter strings).
 
-- Missing keys were back-filled and verified against the English baseline: full coverage, placeholder/color-code consistency, no empty values.
-- **14 languages are now complete at 484 keys** (see table below).
-- 6 languages are still partial and keep being worked on.
-- A second pass will polish leftover English values and empty slots; a third pass will add brand-new languages.
+- Missing keys were back-filled and verified against the English baseline: full coverage, placeholder/color-code consistency, no empty values for the back-filled entries.
+- **20 languages are now complete at 484 keys** (see table below); every shipped locale reaches full baseline coverage.
+- A second pass will polish leftover English values and empty legacy slots; a third pass will add brand-new languages.
 
 ## How it works
 
@@ -57,12 +56,12 @@ Baseline: `en_us.lang` = **484 keys**. "Missing" = keys present in the baseline 
 | `id_id` | Indonesian | `id_id.lang` | 484 | 0 | Complete |
 | `ja_jp` | Japanese | `ja_jp.lang` | 484 | 0 | Complete |
 | `ko_kr` | Korean | `ko_kr.lang` | 484 | 0 | Complete |
-| `ca_es` | Catalan | `ca_es.lang` | 278 | 206 | Partial |
-| `da_dk` | Danish | `da_dk.lang` | 278 | 206 | Partial |
-| `eu_es` | Basque | `eu_es.lang` | 278 | 206 | Partial |
-| `th_th` | Thai | `th_th.lang` | 278 | 206 | Partial |
-| `tr_tr` | Turkish | `tr_tr.lang` | 289 | 206 | Partial, legacy extra keys |
-| `vi_vn` | Vietnamese | `vi_vn.lang` | 278 | 206 | Partial |
+| `ca_es` | Catalan | `ca_es.lang` | 484 | 0 | Complete |
+| `da_dk` | Danish | `da_dk.lang` | 484 | 0 | Complete |
+| `eu_es` | Basque | `eu_es.lang` | 484 | 0 | Complete |
+| `th_th` | Thai | `th_th.lang` | 484 | 0 | Complete |
+| `tr_tr` | Turkish | `tr_tr.lang` | 484 | 0 | Complete, legacy extra keys |
+| `vi_vn` | Vietnamese | `vi_vn.lang` | 484 | 0 | Complete |
 
 > Some complete files still contain a few leftover English or empty legacy values; these are tracked for the polish pass (Stage 2) and do not count as missing keys.
 
