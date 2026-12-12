@@ -481,3 +481,5 @@ tacz.slot_adapter.riser_pistol_high.name=ピストル ハイマウント
 tacz.slot_adapter.riser_rail_mid.name=20mm ミドルマウント
 tacz.slot_adapter.riser_rail_high.name=20mm ハイマウント
 tacz.slot_adapter.riser_rail_unity.name=Unity マウント
+gui.tacz.interact_key.text.ammo_storage_pickup=現在の武器の弾薬を1スタック回収
+gui.tacz.interact_key.text.gun_smith_table_filter=持っているアイテムで絞り込んで開く

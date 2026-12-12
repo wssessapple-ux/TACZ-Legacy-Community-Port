@@ -481,3 +481,5 @@ tacz.slot_adapter.riser_pistol_high.name=권총 높은 라이저 마운트
 tacz.slot_adapter.riser_rail_mid.name=레일 중간 라이저 마운트
 tacz.slot_adapter.riser_rail_high.name=레일 높은 라이저 마운트
 tacz.slot_adapter.riser_rail_unity.name=유니티 라이저 마운트
+gui.tacz.interact_key.text.ammo_storage_pickup=현재 무기 탄약 1스택 줍기
+gui.tacz.interact_key.text.gun_smith_table_filter=손에 든 아이템으로 필터링하여 열기
