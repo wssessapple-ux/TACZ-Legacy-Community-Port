@@ -305,7 +305,7 @@
 - JDK 21（运行 Gradle 进程，RFG 1.4.9 强制要求）
 - 推荐使用 IntelliJ IDEA
 
-Java 路径在 `gradle.properties` 的 `org.gradle.java.home` / `org.gradle.java.installations.paths` 中配置；国内网络已在 `gradle/wrapper/gradle-wrapper.properties` 配好腾讯镜像。
+Java 路径在 `gradle.properties` 的 `org.gradle.java.home` / `org.gradle.java.installations.paths` 中配置；Gradle wrapper 使用官方发行源，需自行保证网络/代理可访问。
 
 **开始构建**
 

@@ -39,7 +39,6 @@ jobs:
       # 守护进程用 setup-java 的 JDK17，JDK8 编译 toolchain 由 foojay 自动 provision。
       - name: Normalize build config on CI
         run: |
-          sed -i 's#mirrors.cloud.tencent.com/gradle#services.gradle.org/distributions#' gradle/wrapper/gradle-wrapper.properties
           sed -i -E '/^org\.gradle\.java\.home=/d; /^org\.gradle\.java\.installations\.paths=/d' gradle.properties
 
       - name: Set up Gradle (cache)
