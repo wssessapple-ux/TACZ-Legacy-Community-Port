@@ -4,6 +4,8 @@
 >
 > 📢 本项目已获原作者 **Hikari_Nova** 官方认可与接手授权（见 [授权存档](./docs/AUTHORIZATION.md)）。原作者不再活跃于 1.12.2 领域，后续 1.12.2 移植版由 **wssessapple-ux** 接手持续修复与补全。
 
+> 📢 **暂时停更公告（2026-12-25）**：因学业安排与开发设备故障、换机迁移环境中，本项目近期暂停新版本发布与代码更新，恢复时间待定。现有 0.9.1-Beta 仍可正常下载游玩；已知问题继续在 Issue / Discussions 收集，暂不修复发版。仓库、枪包兼容与反馈通道保留，感谢理解与支持。
+
 📥 **下载**：[CurseForge](https://www.curseforge.com/minecraft/mc-mods/tacz-legacy) · 最新内测版见 [GitHub Releases](https://github.com/wssessapple-ux/TACZ-Legacy-Community-Port/releases)
 📖 MC百科词条：[TaCZ-Legacy (1.12.2 Community Port)](https://www.mcmod.cn/class/32682.html)
 ⭐ 觉得有帮助可以点右上角 Star 支持一下。
@@ -147,7 +149,7 @@ TACZ-Legacy 由单人课余维护，没有团队和资助。模组本体永久�
 
 本项目部分 Bug 修复（包括 Mixin 失效修复、后坐力重构等）在开发过程中使用了 AI 工具（豆包）进行代码分析、提供修改思路和代码片段辅助。所有 AI 提供的代码和修改方案，均由维护者（wssessapple-ux）在游戏内实测验证通过后才合并到官方版本；核心移植架构和最终版本发布由人工完成。
 
-> 项目目前处于**低频维护**阶段：学业期间更新较慢，但会持续处理社区反馈和关键 bug 修复；寒暑假期间会有集中更新。感谢理解与支持。
+> 📢 **暂时停更（2026-12-25）**：因学业安排与开发设备故障、换机迁移环境，近期暂停新版本发布与代码更新，恢复时间待定。现有 0.9.1-Beta 可正常游玩，问题继续在 Issue / Discussions 收集，暂不修复发版；详见公告 Issue。
 
 ## 贡献者
 
