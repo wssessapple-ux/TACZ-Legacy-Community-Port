@@ -1114,7 +1114,9 @@ internal object TACZGunPackScanner {
                     }
                 }
             } catch (throwable: Throwable) {
-                result.issues += "Failed to parse $displayName:$entryName (${throwable.message})"
+                val type = throwable.javaClass.name
+                result.issues += "Failed to parse $displayName:$entryName ($type: ${throwable.message})"
+                TACZLegacy.logger.error("[GunPackRuntime] parse failed $displayName:$entryName", throwable)
             }
         }
 

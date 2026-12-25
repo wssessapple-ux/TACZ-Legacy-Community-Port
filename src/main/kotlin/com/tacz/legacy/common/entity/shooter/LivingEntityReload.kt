@@ -112,15 +112,23 @@ public class LivingEntityReload(
             logicalSide, gunId, gunData.scriptId, script != null, startFunc != null,
             iGun.getCurrentAmmoCount(currentGunItem),
         )
+        var reloadProceeded = true
         if (startFunc != null) {
             val api = TACZGunScriptAPI.create(shooter, data, currentGunItem)
             val shouldProceed = startFunc.call(LuaSafeCoerce.coerce(api)).checkboolean()
+            reloadProceeded = shouldProceed
             if (!shouldProceed) {
                 data.reloadStateType = ReloadState.StateType.NOT_RELOADING
                 data.reloadTimestamp = -1L
             }
         }
         // 无脚本时，默认允许换弹（startReload 等价 return true）
+
+        // 对齐上游：换弹成功开始后，若枪包配置强制退出瞄准，则收镜。
+        if (reloadProceeded && gunData.forceAimExitOnReload) {
+            data.isAiming = false
+            data.aimingTimestamp = System.currentTimeMillis()
+        }
     }
 
     /**

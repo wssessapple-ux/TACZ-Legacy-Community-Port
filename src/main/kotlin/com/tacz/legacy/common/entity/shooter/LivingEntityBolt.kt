@@ -54,13 +54,22 @@ public class LivingEntityBolt(
         // 脚本 hook: start_bolt → 返回 boolean（是否开始拉栓）
         val script = TACZGunScriptAPI.resolveScript(gunData)
         val startFunc = script?.let { TACZGunScriptAPI.checkFunction(it, "start_bolt") }
+        var boltProceeded = false
         if (startFunc != null) {
             val api = TACZGunScriptAPI.create(shooter, data, currentGunItem)
             data.isBolting = startFunc.call(LuaSafeCoerce.coerce(api)).checkboolean()
+            boltProceeded = data.isBolting
             TACZLegacy.logger.info("[ReloadDebug] bolt() start_bolt gun={} isBolting={}", gunId, data.isBolting)
         } else {
             data.isBolting = true
+            boltProceeded = true
             TACZLegacy.logger.info("[ReloadDebug] bolt() no script gun={} isBolting=true", gunId)
+        }
+
+        // 对齐上游：拉栓成功开始后，若枪包配置强制退出瞄准，则收镜。
+        if (boltProceeded && gunData.forceAimExitOnBolt) {
+            data.isAiming = false
+            data.aimingTimestamp = System.currentTimeMillis()
         }
     }
 

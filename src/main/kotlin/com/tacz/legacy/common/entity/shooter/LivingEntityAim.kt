@@ -1,6 +1,7 @@
 package com.tacz.legacy.common.entity.shooter
 
 import com.tacz.legacy.api.item.IGun
+import com.tacz.legacy.common.resource.GunCombatData
 import com.tacz.legacy.common.resource.GunDataAccessor
 import com.tacz.legacy.common.resource.TACZAttachmentModifierRegistry
 import com.tacz.legacy.common.resource.TACZGunPropertyResolver
@@ -29,8 +30,20 @@ public class LivingEntityAim(
         // 在拉栓中不允许瞄准
         if (data.isBolting) return
 
+        // 对齐上游：换弹 / 拉栓进行中且枪包配置强制退出瞄准，则不允许进入瞄准。
+        if (isAiming && shouldBlockAim(gunData)) {
+            data.isAiming = false
+            return
+        }
+
         data.isAiming = isAiming
         data.aimingTimestamp = System.currentTimeMillis()
+    }
+
+    /** 换弹 / 拉栓进行中且对应开关打开时，阻断进入瞄准。 */
+    private fun shouldBlockAim(gunData: GunCombatData): Boolean {
+        return (gunData.forceAimExitOnReload && data.reloadStateType.isReloading()) ||
+            (gunData.forceAimExitOnBolt && data.isBolting)
     }
 
     /**

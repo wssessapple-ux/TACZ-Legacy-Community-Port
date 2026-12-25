@@ -105,6 +105,8 @@
 | `aim_time` | float | 开镜耗时 |
 | `allow_attachment_types` | string[] | 允许安装的配件类型 |
 | `exclusive_attachments` | object? | 独占配件：`{ 配件ID: 配件data }`，命中即整份替换该配件自身 data |
+| `force_aim_exit_on_reload` | bool | 换弹进行中强制收镜并禁止进入瞄准，默认 `false` |
+| `force_aim_exit_on_bolt` | bool | 拉栓进行中强制收镜并禁止进入瞄准，默认 `false` |
 
 ### 4.3 配件索引 / 数据
 
@@ -209,6 +211,7 @@
 移植版仍在补齐中，以下内容**当前不生效或部分生效**，自制包时不要依赖：
 
 - **自定义粒子表达式**：`particle_definitions/` 目前只登记 ID，**不渲染**；枪口火光 / 烟雾这类自定义粒子可能不出现。
+- **枪数据未接**：`allow_ammo_unload`（手动卸弹交互）、`charging`（蓄力开火：客户端蓄力进度状态机 + 服务端开火判定）尚未接入，写了不会生效。
 - **UGC 爆炸参数**：`destroy_multiplier` 已接入（按倍率放大拆块初始范围，不影响伤害）；`trigger_on_explode`、`screen_shake_time` / `screen_shake_amplitude` 已解析进数据模型，实体行为尚未接入。
 - **UGC 近战**：OBB 翻滚角 `roll` 已接入（绕前向轴旋转命中盒）；左右攻击多段 combo / 轮换（当前只取每侧首条）、攻击段 `delay` 与 `movement`（移速 / 延迟）、`draw_time` / `put_away_time` 尚未接入；`enchantment_value` 受 1.12.2 物品 API 限制（附魔能力无 stack 入参，原版调用方拿不到物品数据），当前硬编码 14，与上游口径一致。
 - **UGC 投掷物未接**：`put_away_time`；闪光 / 烟雾 / 粘性 / 区域云等实体类型分支留空，当前统一走爆炸手雷物理。
@@ -225,6 +228,7 @@
 | --- | --- |
 | 整包不加载 | 根目录有没有 `gunpack.meta.json`；`namespace` 是否为空；`dependencies` 版本区间是否匹配；日志里的包跳过原因 |
 | 枪 / 配件在创造栏找不到 | 索引 `display` / `data` 指向的 ID 是否对得上；配件 `hidden` 是否为 true；日志 modifier 守门是否 UNCONSUMED |
+| 单条目加载失败（其余正常） | 日志 `[GunPackRuntime] parse failed <包>:<文件>` 带异常类型与完整堆栈；按异常类型 / 堆栈定位 JSON 语法或数据类型问题 |
 | 物品名显示裸键（`item.xxx.name`） | `lang/` 下对应语言文件是否补了这个键；键名与索引 `name` 是否一致 |
 | 模型 / 贴图 / 音效全不显示 | 包是否以**目录或 zip 的绝对路径**被定位；`sourceFile` 退化相对路径会导致整包资产跳过；核对 display 里引用的模型 / 贴图路径 |
 | 数值改了没变化 | 对应 modifier 是否在 §5.1 清单内；是否被 `exclusive_attachments` 整份替换；看 `[ModifierAudit]` 日志 |

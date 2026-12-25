@@ -139,6 +139,10 @@ public class GunCombatData private constructor(
     public val bulletData: BulletCombatData,
     /** 对齐上游 GunData.recoil_push：射击后的物理推进四态数据。 */
     public val recoilPush: GunRecoilPushData?,
+    /** 换弹进行中强制退出 / 禁止进入瞄准（对齐上游 force_aim_exit_on_reload）。 */
+    public val forceAimExitOnReload: Boolean,
+    /** 拉栓进行中强制退出 / 禁止进入瞄准（对齐上游 force_aim_exit_on_bolt）。 */
+    public val forceAimExitOnBolt: Boolean,
 ) {
     /**
      * 获取基于 RPM 的射击间隔（毫秒）。
@@ -226,6 +230,9 @@ public class GunCombatData private constructor(
             val boltTime = raw.primitiveOrNull("bolt_action_time")?.asFloat
                 ?: raw.primitiveOrNull("bolt_time")?.asFloat ?: 0.5f
             val boltFeedTime = raw.primitiveOrNull("bolt_feed_time")?.asFloat ?: -1f
+
+            val forceExitOnReload = raw.primitiveOrNull("force_aim_exit_on_reload")?.asBoolean ?: false
+            val forceExitOnBolt = raw.primitiveOrNull("force_aim_exit_on_bolt")?.asBoolean ?: false
 
             val burstObj = raw.safeGetObject("burst_data") ?: raw.safeGetObject("burst")
             val burstInterval = burstObj?.primitiveOrNull("min_interval")?.asFloat ?: 1.0f
@@ -414,6 +421,8 @@ public class GunCombatData private constructor(
                 hurtBobTweakMultiplier = hurtBobTweakMultiplier,
                 bulletData = bulletCombatData,
                 recoilPush = recoilPush,
+                forceAimExitOnReload = forceExitOnReload,
+                forceAimExitOnBolt = forceExitOnBolt,
             )
         }
     }
