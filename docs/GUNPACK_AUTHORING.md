@@ -209,7 +209,11 @@
 移植版仍在补齐中，以下内容**当前不生效或部分生效**，自制包时不要依赖：
 
 - **自定义粒子表达式**：`particle_definitions/` 目前只登记 ID，**不渲染**；枪口火光 / 烟雾这类自定义粒子可能不出现。
-- **UGC 未消费字段**：`destroy_multiplier`、`trigger_on_explode`、`screen_shake_time` / `screen_shake_amplitude` 已解析进数据模型，实体行为尚未接入；近战左右攻击多段 combo / 轮换、OBB 翻滚角（roll）未接；UGC 物品的第三人称捏雷 / 抛出 / 中断姿态回放仍是 TODO（其他玩家暂看不到 UGC 物品动作）。
+- **UGC 爆炸参数未接**：`destroy_multiplier`、`trigger_on_explode`、`screen_shake_time` / `screen_shake_amplitude` 已解析进数据模型，实体行为尚未接入。
+- **UGC 近战未接**：左右攻击多段 combo / 轮换（当前只取每侧首条）、OBB 翻滚角 `roll`、攻击段 `delay` 与 `movement`（移速 / 延迟）、`draw_time` / `put_away_time`、`enchantment_value`（当前附魔能力硬编码 14）。
+- **UGC 投掷物未接**：`put_away_time`；闪光 / 烟雾 / 粘性 / 区域云等实体类型分支留空，当前统一走爆炸手雷物理。
+- **UGC 消耗品未接**：`draw_time` / `put_away_time`。
+- **UGC 第三人称动作回放 TODO**：捏雷 / 抛出 / 中断（投掷物）、挥砍姿态 / 音效（近战）、饮用 / 进食动作 / 音效（消耗品）报文已送达客户端，回放尚未接入，其他玩家暂看不到 UGC 物品动作。
 - **手臂肘部**：1.12.2 没有 ModelPart，手臂只能整体刚性旋转，**肘部不能弯曲**。
 - **腰射镜片**：未开镜时镜片有透视错位，分划刻线暂未随镜显示，待渲染层重写。
 - **模型动画特性**：骨骼蒙皮、形变目标、节点层级动画在固定管线下被丢弃（见 §6.1）。
