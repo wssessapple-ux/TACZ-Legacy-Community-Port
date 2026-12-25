@@ -9,8 +9,8 @@ import kotlin.math.sqrt
 /**
  * UGC 近战索敌判定：cone（角度锥）与 obb（有向盒）两种命中盒。
  *
- * 几何口径对齐 LRT：cone 按最大射程 + 半角夹角；obb 以前向有向盒，半宽/半高/纵深判定。
- * 视线垂直分量交给距离限制；roll 翻滚角本轮忽略（留后续）。
+ * 几何口径对齐 LRT：cone 按最大射程 + 半角夹角；obb 以前向有向盒，半宽/半高/纵深判定，
+ * roll 翻滚角绕前向轴旋转命中盒。视线垂直分量交给距离限制。
  */
 internal object MeleeTargetFilter {
 
@@ -83,10 +83,25 @@ internal object MeleeTargetFilter {
         val right = Vec3d(forward.z, 0.0, -forward.x)
         val up = Vec3d(0.0, 1.0, 0.0)
 
+        // roll 为绕前向轴的翻滚角（单位度）：把右/上轴绕前向旋转 roll 度，再投目标相对向量。
+        val rollRad = Math.toRadians(hitbox.roll)
+        val cos = Math.cos(rollRad)
+        val sin = Math.sin(rollRad)
+        val rightRot = Vec3d(
+            right.x * cos + up.x * sin,
+            right.y * cos + up.y * sin,
+            right.z * cos + up.z * sin,
+        )
+        val upRot = Vec3d(
+            -right.x * sin + up.x * cos,
+            -right.y * sin + up.y * cos,
+            -right.z * sin + up.z * cos,
+        )
+
         val targetCenter = target.entityBoundingBox.center
         val rel = targetCenter.subtract(eyePos)
-        val localX = rel.dotProduct(right)
-        val localY = rel.dotProduct(up)
+        val localX = rel.dotProduct(rightRot)
+        val localY = rel.dotProduct(upRot)
         val localZ = rel.dotProduct(forward)
 
         val halfW = hitbox.halfWidth

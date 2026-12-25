@@ -57,6 +57,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
     private var explodeRadius: Float = RADIUS_BASELINE
     private var explodeDamage: Float = DAMAGE_BASELINE
     private var destroyBlocks: Boolean = false
+    private var destroyMultiplier: Float = 1.0f
 
     constructor(world: World) : super(world) {
         setSize(0.3f, 0.3f)
@@ -98,6 +99,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             explodeRadius = it.radius
             explodeDamage = it.damage.toFloat()
             destroyBlocks = it.destroyBlocks
+            destroyMultiplier = it.destroyMultiplier
         }
     }
 
@@ -279,6 +281,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             radius = explodeRadius,
             knockback = true,
             destroyBlock = destroyBlocks,
+            destroyMultiplier = destroyMultiplier,
         )
     }
 

@@ -33,6 +33,7 @@ internal object LegacyProjectileExplosionHelper {
         radius: Float,
         knockback: Boolean,
         destroyBlock: Boolean,
+        destroyMultiplier: Float = 1.0f,
     ) {
         val worldServer = exploder.world as? WorldServer ?: return
         val actualRadius = radius.coerceAtLeast(0.0f)
@@ -54,6 +55,7 @@ internal object LegacyProjectileExplosionHelper {
             radius = actualRadius,
             applyKnockback = allowKnockback,
             damagesTerrain = damagesTerrain,
+            destroyMultiplier = destroyMultiplier.coerceAtLeast(0.0f),
         )
         if (ForgeEventFactory.onExplosionStart(worldServer, explosion)) {
             return
@@ -90,6 +92,7 @@ internal class LegacyProjectileExplosion(
     private val damagePower: Float,
     private val radius: Float,
     private val applyKnockback: Boolean,
+    private val destroyMultiplier: Float,
     damagesTerrain: Boolean,
 ) : Explosion(world, exploder, centerX, centerY, centerZ, radius, false, damagesTerrain) {
     private val center: Vec3d = Vec3d(centerX, centerY, centerZ)
@@ -306,7 +309,7 @@ internal class LegacyProjectileExplosion(
                     dx /= directionLength
                     dy /= directionLength
                     dz /= directionLength
-                    var remaining = radius * (0.7f + world.rand.nextFloat() * 0.6f)
+                    var remaining = radius * (0.7f + world.rand.nextFloat() * 0.6f) * destroyMultiplier
                     var currentX = centerX
                     var currentY = centerY
                     var currentZ = centerZ
