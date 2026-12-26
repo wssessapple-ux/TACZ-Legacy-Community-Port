@@ -122,6 +122,7 @@ gradlew.bat build
 - 迁移蓝图：[docs/MIGRATION_PLAN.md](./docs/MIGRATION_PLAN.md)
 - 架构与渲染蓝图：[docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md](./docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md)
 - 资产与第三方组件清单：[docs/ASSETS.md](./docs/ASSETS.md)
+- 授权与权利边界框架（草案）：[docs/AUTHORIZATION_FRAMEWORK.md](./docs/AUTHORIZATION_FRAMEWORK.md)
 - 枪包制作者指南：[docs/GUNPACK_AUTHORING.md](./docs/GUNPACK_AUTHORING.md)
 - 枪包兼容矩阵：[docs/COMPATIBILITY_MATRIX.md](./docs/COMPATIBILITY_MATRIX.md)
 - 语言本地化指南：[docs/LOCALIZATION.md](./docs/LOCALIZATION.md)
