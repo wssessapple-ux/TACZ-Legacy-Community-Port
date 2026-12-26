@@ -24,6 +24,7 @@ import net.minecraft.util.text.TextFormatting
 import net.minecraft.world.World
 import net.minecraftforge.fml.relauncher.Side
 import net.minecraftforge.fml.relauncher.SideOnly
+import kotlin.math.hypot
 
 /**
  * UGC 近战武器物品（数据驱动）。
@@ -131,6 +132,8 @@ internal class MeleeItem : Item() {
             }
         }
 
+        if (player != null) applyMovementImpulse(player, info)
+
         TACZNetworkHandler.sendToTrackingEntity(
             ServerMessageMeleeSwing(attacker.entityId, entry.id.toString(), attackSide),
             attacker,
@@ -149,6 +152,22 @@ internal class MeleeItem : Item() {
             !attacker.onGround &&
             !attacker.isInWater &&
             !attacker.isRiding()
+    }
+
+    /**
+     * 近战挥砍的前冲量（对齐 LRT movement.speed）：沿水平视线方向给一次性速度叠加；
+     * 地面系数 1.0、空中 0.5。movement.delay 的延迟调度与攻击段 delay 暂未接入。
+     */
+    private fun applyMovementImpulse(player: EntityPlayer, info: MeleeAttackInfo) {
+        val movement = info.movement ?: return
+        if (movement.speed <= 0f) return
+        val look = player.lookVec
+        val horizontal = hypot(look.x, look.z)
+        if (horizontal <= 1.0E-6) return
+        val factor = if (player.onGround) 1.0 else 0.5
+        val dir = Vec3d(look.x / horizontal, 0.0, look.z / horizontal)
+        player.addVelocity(dir.x * movement.speed * factor, 0.0, dir.z * movement.speed * factor)
+        player.velocityChanged = true
     }
 
     private fun applyKnockback(target: EntityLivingBase, attacker: EntityLivingBase, knockback: Float) {

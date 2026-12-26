@@ -8,6 +8,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.projectile.EntityThrowable
 import net.minecraft.nbt.NBTTagCompound
+import net.minecraft.util.DamageSource
 import net.minecraft.util.math.AxisAlignedBB
 import net.minecraft.util.math.RayTraceResult
 import net.minecraft.util.EnumParticleTypes
@@ -250,6 +251,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         posZ += motionZ
         setPosition(posX, posY, posZ)
 
+        checkEntityImpact()
         freeFromSolid()
         updateRotationFromMotion()
     }
@@ -283,6 +285,23 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             destroyBlock = destroyBlocks,
             destroyMultiplier = destroyMultiplier,
         )
+    }
+
+    /** 实体直撞：命中非投掷者的生物按 [hitDamage] 出投掷伤害；命中后反弹避免卡入实体。 */
+    private fun checkEntityImpact() {
+        val speed = hypot(hypot(motionX, motionZ), motionY)
+        if (speed <= 0.1) return
+        val owner = thrower
+        val box = entityBoundingBox.expand(motionX, motionY, motionZ)
+        for (entity in world.getEntitiesWithinAABBExcludingEntity(this, box)) {
+            if (entity === owner) continue
+            if (entity !is EntityLivingBase) continue
+            entity.attackEntityFrom(DamageSource.causeThrownDamage(this, owner), hitDamage)
+            motionX = -motionX * restitution
+            motionY = -motionY * restitution
+            motionZ = -motionZ * restitution
+            break
+        }
     }
 
     /** 探测指定包围盒是否与世界方块碰撞盒相交（不含实体碰撞）。 */
