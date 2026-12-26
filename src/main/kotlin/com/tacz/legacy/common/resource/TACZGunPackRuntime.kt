@@ -549,6 +549,10 @@ internal object TACZGunPackRuntimeRegistry {
             loaded.blocks.size,
         )
         if (loaded.issues.isNotEmpty()) {
+            TACZLegacy.logger.warn(
+                "[GunPackRuntime] {} pack issue(s) detected (missing display / ammo / attachment references or parse problems):",
+                loaded.issues.size,
+            )
             loaded.issues.forEach { issue -> TACZLegacy.logger.warn("[GunPackRuntime] {}", issue) }
         }
         if (loaded.particleDefinitions.isNotEmpty()) {
@@ -754,6 +758,13 @@ internal object TACZGunPackScanner {
                     shared.issues += "Gun index $id is missing type field."
                     return@forEach
                 }
+                // 悬空引用校验：只告警不剔除，展示 / 弹道缺定义时走兜底。
+                index.display?.takeIf { it !in shared.gunDisplays }?.let {
+                    shared.issues += "Gun index $id references missing display $it."
+                }
+                data.ammoId?.takeIf { it !in shared.ammoIndices }?.let {
+                    shared.issues += "Gun $id references missing ammo $it."
+                }
                 guns[id] = TACZLoadedGun(id = id, index = index.copy(sort = index.sort.coerceIn(0, 65536)), data = data)
             }
 
@@ -770,6 +781,9 @@ internal object TACZGunPackScanner {
                 if (index.type.isBlank()) {
                     shared.issues += "Attachment index $id is missing type field."
                     return@forEach
+                }
+                index.display?.takeIf { it !in shared.attachmentDisplays }?.let {
+                    shared.issues += "Attachment index $id references missing display $it."
                 }
                 attachments[id] = TACZLoadedAttachment(id = id, index = index.copy(sort = index.sort.coerceIn(0, 65536)), data = data)
             }

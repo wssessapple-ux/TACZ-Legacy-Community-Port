@@ -229,6 +229,7 @@
 | 整包不加载 | 根目录有没有 `gunpack.meta.json`；`namespace` 是否为空；`dependencies` 版本区间是否匹配；日志里的包跳过原因 |
 | 枪 / 配件在创造栏找不到 | 索引 `display` / `data` 指向的 ID 是否对得上；配件 `hidden` 是否为 true；日志 modifier 守门是否 UNCONSUMED |
 | 单条目加载失败（其余正常） | 日志 `[GunPackRuntime] parse failed <包>:<文件>` 带异常类型与完整堆栈；按异常类型 / 堆栈定位 JSON 语法或数据类型问题 |
+| 枪 / 配件卡片在，但模型 / 弹道异常 | 日志 `references missing display / ammo`：索引 `display`、枪数据 `ammo` 指向的条目缺失；核对对应 index / data / display 文件是否齐全、ID 是否拼写一致 |
 | 物品名显示裸键（`item.xxx.name`） | `lang/` 下对应语言文件是否补了这个键；键名与索引 `name` 是否一致 |
 | 模型 / 贴图 / 音效全不显示 | 包是否以**目录或 zip 的绝对路径**被定位；`sourceFile` 退化相对路径会导致整包资产跳过；核对 display 里引用的模型 / 贴图路径 |
 | 数值改了没变化 | 对应 modifier 是否在 §5.1 清单内；是否被 `exclusive_attachments` 整份替换；看 `[ModifierAudit]` 日志 |
