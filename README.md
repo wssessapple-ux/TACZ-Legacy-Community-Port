@@ -117,6 +117,7 @@ gradlew.bat build
 
 ## 文档导航
 
+- 路线图：[docs/ROADMAP.md](./docs/ROADMAP.md)
 - 项目总览：[docs/PROJECT_OVERVIEW.md](./docs/PROJECT_OVERVIEW.md)
 - 迁移蓝图：[docs/MIGRATION_PLAN.md](./docs/MIGRATION_PLAN.md)
 - 架构与渲染蓝图：[docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md](./docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md)
