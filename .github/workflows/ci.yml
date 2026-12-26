@@ -46,7 +46,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle (cache)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Compile main sources
         run: ./gradlew classes --no-daemon -Dorg.gradle.java.home=$JAVA_HOME
@@ -99,7 +99,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle (cache)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build reobf jar
         run: ./gradlew reobfJar --no-daemon -Dorg.gradle.java.home=$JAVA_HOME
@@ -141,7 +141,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle (cache)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Compile main sources (Windows)
         shell: pwsh
