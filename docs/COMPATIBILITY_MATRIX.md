@@ -29,9 +29,57 @@
 | 状态 | 枪包 | 作者 | 包版本 | 来源 | 内容类型 | 已知问题 / 备注 | 模组版本 | 验证日期 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🔴 | [TACZ Addons] Daffa's Arsenal | dafafatan | 4.0.0（1.20.1 Forge） | [CF 项目 1254350](https://www.curseforge.com/minecraft/mc-mods/tacz-addons-daffas-arsenal) | 枪械 / 配件 | 实测反馈人 Minuso01（CF 评论 2026-12-26）：包仅支持 **1.20.1 / 1.21.1**、无 1.12.2 构建；为独立 Forge/NeoForge **mod JAR**（放 `mods/` 内嵌注册），本端只扫描 `tacz/` 下目录或 `.zip`，不加载 mods 内 jar；模型 / 动画 / 脚本为新版 TACZ 链路，1.12.2 本端无法加载。 | — | 2026-12-26 |
-| ⚪ | （待实测补充） | — | — | — | — | 暂无已记录的第三方包实测结论 | — | — |
 
 > 内容类型可选：枪械、配件、弹药、近战、投掷物、消耗品、展示块。
+
+## 待测清单（⚪ 未验证）
+
+> 以下条目均为 **未实测**，不代表兼容或不兼容。下载页标注的游戏版本 / 形态（zip / 目录 / jar）以下载文件为准；实测后按 [记录规范](#记录规范) 更新状态、版本、日期与日志片段。
+
+### A. Zip / 目录枪包（本端可扫描，主力兼容测试）
+
+| 状态 | 枪包 | 作者 | 包版本 | 来源 | 内容类型 | 已知问题 / 备注 | 模组版本 | 验证日期 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ⚪ | EMX-Arms Gunpack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-emx-arms-gunpack) | 科幻电磁枪械 | 历史复测：换弹无声（#518）、付丧神类瞄具镜片（#514）；重点看模型缺面/错位、音效路由 | — | — |
+| ⚪ | [TACZ] Perseus Gun Pack | aaanjuinami | — | [CF](https://www.curseforge.com/minecraft/mc-addons/tacz-perseus-gun-pack) | 游戏改编枪械 | 多枪型模型/贴图/配件挂载；创造栏侧栏包名是否解析（#516） | — | — |
+| ⚪ | Suffuse GunSmoke | — | — | [CF](https://www.curseforge.com/minecraft/customization/suffuse-gunsmoke) | 现实经典枪械 | 基础步枪/手枪全链路；卡壳/换弹脚本是否生效 | — | — |
+| ⚪ | The Division Gunpack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-the-division-gunpack) | 现代战术枪械 | 配件槽位/变体/适配器；瞄具倍率切换 | — | — |
+| ⚪ | Modern Warfare Gun Pack | TheWindowsGuy | — | [CF](https://www.curseforge.com/minecraft/mc-addons/mw-gun-pack-for-tacz) | CoD 现代战争枪械 | glTF/OBJ 模型分组贴图；第三人称动作贴合度 | — | — |
+| ⚪ | Cold War Guns | — | — | [CF](https://www.curseforge.com/minecraft/customization/coldwarguns) | 冷战枪械 | 栓动/半自动弹道与命中；配件兼容 | — | — |
+| ⚪ | Enlisted Gunpack WW2 | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-enlisted-gunpack) | 二战枪械 | 泵动/栓动 shell-by-shell 脚本；缺依赖 Endless Ammo 时的降级表现 | — | — |
+| ⚪ | ARIPS Content Expansion | astrallin | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-arips-pack-by-astrallin) | 原创枪械 / 配件 | 索引/显示 ID 对齐；独占配件替换（exclusive_attachments） | — | — |
+| ⚪ | World War 2 Gunpack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-world-war-2-gunpack) | 二战枪械 | — | — | — |
+| ⚪ | Gunpowder Revolution: Great War | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-gunpowder-revolution-great-war-gunpack) | 一战枪械 | — | — | — |
+| ⚪ | Chronicles of the Trenches | — | — | [CF](https://www.curseforge.com/minecraft/customization/the-chronicles-of-the-trenches-gunpack) | 一战枪械 | — | — | — |
+| ⚪ | Fel's WW1 Gun Pack | — | — | [CF](https://www.curseforge.com/minecraft/mc-addons/fels-ww1-gun-pack) | 一战枪械 | — | — | — |
+| ⚪ | Classics Reborn | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-classics-reborn) | 经典重制枪械 | 部分功能需 TaCZ:Arcana | — | — |
+| ⚪ | Halo Gun Pack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-halo-gun-pack) | 科幻枪械 | — | — | — |
+| ⚪ | Halo Weapon Pack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-halo-weapon-pack-for-tacz) | 科幻枪械 | — | — | — |
+| ⚪ | Apocalypse Gun Pack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-apocalypse-gun-pack) | BF1/V 枪械 / 近战 | 近战锤依赖 LesRaisins | — | — |
+| ⚪ | Charge into Battle: Reboot | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-charge-into-battle-reboot-pack) | 现代/虚构枪械 / 近战 | 近战武器依赖 LesRaisins | — | — |
+| ⚪ | CoD Warzone Gunpack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-call-of-duty-warzone-gunpack) | 战区枪械 | 依赖 TaCZ:Arcana | — | — |
+
+### B. Jar 型对照组（独立 mod JAR，预期形态不兼容）
+
+> 这类包为独立 mod JAR、放 `mods/` 内嵌注册；本端只扫描 `tacz/` 下目录或 `.zip`，与已登记的 Daffa's Arsenal 同类。实测只需确认是否整包跳过、是否进 `mods/`。
+
+| 状态 | 枪包 | 作者 | 包版本 | 来源 | 内容类型 | 已知问题 / 备注 | 模组版本 | 验证日期 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ⚪ | Maxstuff | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/maxstuff) | 混合枪械 | 需 Endless Ammo | — | — |
+| ⚪ | Weapons and Tactics | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/tacz-weapons-and-tactics-mod) | 警用 / SWAT 枪械 | — | — | — |
+| ⚪ | Elite X Quality Guns | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/elite-x-quality-guns) | 现代军用枪械 | 需 Tacz Mesh Loader | — | — |
+| ⚪ | Expanded Arsenal | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/tacz-expanded-gun-mod) | 一战至今枪械 | 需 Endless Ammo | — | — |
+| ⚪ | Fallout Gunpack | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/tacz-fallout-gunpack) | 辐射 4 枪械 | — | — | — |
+| ⚪ | Fibers' Guns Pack | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/fibers-guns-pack-for-tacz) | CoD 枪械 | — | — | — |
+| ⚪ | LesRaisins Append Pack（绿葡萄） | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/timeless-and-classics-guns-lesraisins-append-pack) | 现代混合枪械 / 近战 | 已停更 | — | — |
+| ⚪ | Gucci & Vuitton Attachments | — | — | [CF](https://www.curseforge.com/minecraft/mc-mods/tacz-gucci-vuitton-attachments) | 纯配件 | — | — | — |
+
+### C. 1.12.2 移植生态对照
+
+| 状态 | 项目 | 作者 | 包版本 | 来源 | 内容类型 | 已知问题 / 备注 | 模组版本 | 验证日期 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ⚪ | Timeless and Classics Zero Legacy | Noxus | tacz-2.2.4 | [CF](https://www.curseforge.com/minecraft/mc-mods/timeless-and-classics-zero-legacy) | 1.12.2 移植（内嵌枪包） | 对照 1.12.2 移植基线可跑性；形态为 mod JAR | — | — |
+| ⚪ | TACZ-Legacy-Next | zsjs | 0.1.4.1 | [CF](https://www.curseforge.com/minecraft/mc-mods/tacz-legacy-next) | 1.12.2 移植对照 | 另一款 1.12.2 移植，作格式对照 | — | — |
 
 ## 记录规范
 
