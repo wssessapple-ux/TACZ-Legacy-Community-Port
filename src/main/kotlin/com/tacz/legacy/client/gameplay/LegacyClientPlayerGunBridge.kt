@@ -28,7 +28,9 @@ import com.tacz.legacy.common.network.message.client.ClientMessagePlayerFireSele
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerMelee
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerReload
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerShoot
+import com.tacz.legacy.common.network.message.client.ClientMessagePlayerUnloadGun
 import com.tacz.legacy.common.network.message.client.ClientMessageSetZoomNumber
+import com.tacz.legacy.common.resource.GunCombatData
 import com.tacz.legacy.common.resource.GunDataAccessor
 import com.tacz.legacy.common.resource.BoltType
 import com.tacz.legacy.common.resource.TACZGunPackPresentation
@@ -94,6 +96,7 @@ internal object LegacyClientPlayerGunBridge {
         processAimInput(player, operator)
         processZoomSwitchInput(player, operator)
         processReloadInput(player, operator)
+        processUnloadInput(player, operator)
         processFireSelectInput(player, operator)
         processInspectInput(player, operator)
         processMeleeInput(player)
@@ -217,6 +220,44 @@ internal object LegacyClientPlayerGunBridge {
                 TACZClientGunSoundCoordinator.playReloadSound(player, display, noAmmo)
             }
         }
+    }
+
+    private fun processUnloadInput(player: EntityPlayerSP, operator: IGunOperator): Unit {
+        while (LegacyKeyBindings.UNLOAD.isPressed) {
+            val stack = player.heldItemMainhand
+            val iGun = stack.item as? IGun ?: continue
+            // 动作守卫预检：换弹 / 拉栓 / 瞄准 / 切枪 / 冲刺中不响应（服务端会再守一次）。
+            if (operator.getSynReloadState().stateType.isReloading() ||
+                operator.getSynIsBolting() ||
+                operator.getSynIsAiming() ||
+                operator.getSynDrawCoolDown() != 0L ||
+                player.isSprinting
+            ) {
+                player.sendMessage(TextComponentTranslation("message.tacz.unload.cannot"))
+                continue
+            }
+            val gunId = iGun.getGunId(stack)
+            val gunData = GunDataAccessor.getGunData(gunId) ?: continue
+            if (!canClientUnload(gunData, iGun, stack)) {
+                player.sendMessage(TextComponentTranslation("message.tacz.unload.unsupported"))
+                continue
+            }
+            val chambered = gunData.boltType != BoltType.OPEN_BOLT && iGun.hasBulletInBarrel(stack)
+            if (iGun.getCurrentAmmoCount(stack) <= 0 && !chambered) {
+                player.sendMessage(TextComponentTranslation("message.tacz.unload.no_ammo"))
+                continue
+            }
+            TACZNetworkHandler.sendToServer(ClientMessagePlayerUnloadGun())
+        }
+    }
+
+    /** 客户端本地可卸弹判定，与服务端 LivingEntityUnload.canUnloadAmmo 规则一致。 */
+    private fun canClientUnload(gunData: GunCombatData, iGun: IGun, stack: ItemStack): Boolean {
+        if (gunData.isReloadInfinite) return false
+        if (gunData.reloadType.equals("fuel", ignoreCase = true)) return false
+        if (gunData.reloadType.equals("inventory", ignoreCase = true)) return false
+        if (iGun.useInventoryAmmo(stack)) return false
+        return gunData.allowAmmoUnload
     }
 
     private fun processFireSelectInput(player: EntityPlayerSP, operator: IGunOperator): Unit {

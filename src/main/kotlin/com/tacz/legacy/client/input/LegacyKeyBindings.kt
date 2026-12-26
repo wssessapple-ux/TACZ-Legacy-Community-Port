@@ -2,6 +2,7 @@ package com.tacz.legacy.client.input
 
 import net.minecraft.client.settings.KeyBinding
 import net.minecraftforge.client.settings.KeyConflictContext
+import net.minecraftforge.client.settings.KeyModifier
 import net.minecraftforge.fml.client.registry.ClientRegistry
 import org.lwjgl.input.Keyboard
 
@@ -13,6 +14,7 @@ internal object LegacyKeyBindings {
     internal val SHOOT: KeyBinding = KeyBinding("key.tacz.shoot.desc", KeyConflictContext.IN_GAME, MOUSE_LEFT, CATEGORY)
     internal val AIM: KeyBinding = KeyBinding("key.tacz.aim.desc", KeyConflictContext.IN_GAME, MOUSE_RIGHT, CATEGORY)
     internal val RELOAD: KeyBinding = KeyBinding("key.tacz.reload.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_R, CATEGORY)
+    internal val UNLOAD: KeyBinding = KeyBinding("key.tacz.unload.desc", KeyConflictContext.IN_GAME, KeyModifier.ALT, Keyboard.KEY_R, CATEGORY)
     internal val FIRE_SELECT: KeyBinding = KeyBinding("key.tacz.fire_select.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_G, CATEGORY)
     internal val INSPECT: KeyBinding = KeyBinding("key.tacz.inspect.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_H, CATEGORY)
     internal val MELEE: KeyBinding = KeyBinding("key.tacz.melee.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_V, CATEGORY)
@@ -33,6 +35,7 @@ internal object LegacyKeyBindings {
         ClientRegistry.registerKeyBinding(SHOOT)
         ClientRegistry.registerKeyBinding(AIM)
         ClientRegistry.registerKeyBinding(RELOAD)
+        ClientRegistry.registerKeyBinding(UNLOAD)
         ClientRegistry.registerKeyBinding(FIRE_SELECT)
         ClientRegistry.registerKeyBinding(INSPECT)
         ClientRegistry.registerKeyBinding(MELEE)

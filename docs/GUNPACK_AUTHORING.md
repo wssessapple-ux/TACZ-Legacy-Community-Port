@@ -107,6 +107,7 @@
 | `exclusive_attachments` | object? | 独占配件：`{ 配件ID: 配件data }`，命中即整份替换该配件自身 data |
 | `force_aim_exit_on_reload` | bool | 换弹进行中强制收镜并禁止进入瞄准，默认 `false` |
 | `force_aim_exit_on_bolt` | bool | 拉栓进行中强制收镜并禁止进入瞄准，默认 `false` |
+| `allow_ammo_unload` | bool | 是否允许玩家手动卸弹（默认按键 Alt+R），弹匣 + 膛内一发退回弹药箱 / 背包，默认 `false` |
 
 ### 4.3 配件索引 / 数据
 
@@ -211,7 +212,7 @@
 移植版仍在补齐中，以下内容**当前不生效或部分生效**，自制包时不要依赖：
 
 - **自定义粒子表达式**：`particle_definitions/` 目前只登记 ID，**不渲染**；枪口火光 / 烟雾这类自定义粒子可能不出现。
-- **枪数据未接**：`allow_ammo_unload`（手动卸弹交互）、`charging`（蓄力开火：客户端蓄力进度状态机 + 服务端开火判定）尚未接入，写了不会生效。
+- **枪数据未接**：`charging`（蓄力开火：客户端蓄力进度状态机 + 服务端开火判定）尚未接入，写了不会生效。`allow_ammo_unload` 已接入手动卸弹；脚本 `unload_ammo` 钩子尚未注册，暂不支持脚本自定义卸弹逻辑。
 - **UGC 爆炸参数**：`destroy_multiplier` 已接入（按倍率放大拆块初始范围，不影响伤害）；`trigger_on_explode`、`screen_shake_time` / `screen_shake_amplitude` 已解析进数据模型，实体行为尚未接入。
 - **UGC 近战**：OBB 翻滚角 `roll` 已接入（绕前向轴旋转命中盒）；左右攻击多段 combo / 轮换（当前只取每侧首条）、攻击段 `delay` 与 `movement`（移速 / 延迟）、`draw_time` / `put_away_time` 尚未接入；`enchantment_value` 受 1.12.2 物品 API 限制（附魔能力无 stack 入参，原版调用方拿不到物品数据），当前硬编码 14，与上游口径一致。
 - **UGC 投掷物未接**：`put_away_time`；闪光 / 烟雾 / 粘性 / 区域云等实体类型分支留空，当前统一走爆炸手雷物理。

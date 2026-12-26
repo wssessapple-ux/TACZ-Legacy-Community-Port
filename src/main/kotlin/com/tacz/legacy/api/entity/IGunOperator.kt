@@ -70,6 +70,9 @@ public interface IGunOperator {
     /** 开始换弹。 */
     public fun reload()
 
+    /** 手动卸弹：弹匣 + 膛内一发退回弹药箱 / 背包。 */
+    public fun unloadAmmo()
+
     /** 取消进行中的换弹。 */
     public fun cancelReload()
 

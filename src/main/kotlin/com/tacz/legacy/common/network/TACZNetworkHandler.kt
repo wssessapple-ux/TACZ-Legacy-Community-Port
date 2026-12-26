@@ -34,6 +34,7 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageLaserColor>()
         registerC2S<ClientMessagePlayerShoot>()
         registerC2S<ClientMessagePlayerReload>()
+        registerC2S<ClientMessagePlayerUnloadGun>()
         registerC2S<ClientMessagePlayerCancelReload>()
         registerC2S<ClientMessagePlayerAim>()
         registerC2S<ClientMessagePlayerBolt>()

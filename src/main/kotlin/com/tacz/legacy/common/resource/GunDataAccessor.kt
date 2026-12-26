@@ -143,6 +143,8 @@ public class GunCombatData private constructor(
     public val forceAimExitOnReload: Boolean,
     /** 拉栓进行中强制退出 / 禁止进入瞄准（对齐上游 force_aim_exit_on_bolt）。 */
     public val forceAimExitOnBolt: Boolean,
+    /** 是否允许手动卸弹（对齐上游 allow_ammo_unload）。 */
+    public val allowAmmoUnload: Boolean,
 ) {
     /**
      * 获取基于 RPM 的射击间隔（毫秒）。
@@ -233,6 +235,7 @@ public class GunCombatData private constructor(
 
             val forceExitOnReload = raw.primitiveOrNull("force_aim_exit_on_reload")?.asBoolean ?: false
             val forceExitOnBolt = raw.primitiveOrNull("force_aim_exit_on_bolt")?.asBoolean ?: false
+            val allowUnload = raw.primitiveOrNull("allow_ammo_unload")?.asBoolean ?: false
 
             val burstObj = raw.safeGetObject("burst_data") ?: raw.safeGetObject("burst")
             val burstInterval = burstObj?.primitiveOrNull("min_interval")?.asFloat ?: 1.0f
@@ -423,6 +426,7 @@ public class GunCombatData private constructor(
                 recoilPush = recoilPush,
                 forceAimExitOnReload = forceExitOnReload,
                 forceAimExitOnBolt = forceExitOnBolt,
+                allowAmmoUnload = allowUnload,
             )
         }
     }

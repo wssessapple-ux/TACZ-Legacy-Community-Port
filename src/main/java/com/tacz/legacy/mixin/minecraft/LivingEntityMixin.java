@@ -39,6 +39,9 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
     private LivingEntityReload tacz$reload;
 
     @Unique
+    private LivingEntityUnload tacz$unload;
+
+    @Unique
     private LivingEntityAim tacz$aim;
 
     @Unique
@@ -66,6 +69,7 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
         tacz$drawGun = new LivingEntityDrawGun(self, tacz$dataHolder);
         tacz$shoot = new LivingEntityShoot(self, tacz$dataHolder, tacz$drawGun);
         tacz$reload = new LivingEntityReload(self, tacz$dataHolder, tacz$drawGun);
+        tacz$unload = new LivingEntityUnload(self, tacz$dataHolder, tacz$drawGun);
         tacz$aim = new LivingEntityAim(self, tacz$dataHolder, tacz$drawGun);
         tacz$bolt = new LivingEntityBolt(self, tacz$dataHolder, tacz$drawGun);
         tacz$fireSelect = new LivingEntityFireSelect(self, tacz$dataHolder);
@@ -195,6 +199,11 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
     @Override
     public void reload() {
         tacz$reload.reload();
+    }
+
+    @Override
+    public void unloadAmmo() {
+        tacz$unload.unload();
     }
 
     @Override
