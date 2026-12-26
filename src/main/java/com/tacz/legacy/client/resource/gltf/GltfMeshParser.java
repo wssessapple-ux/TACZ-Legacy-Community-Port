@@ -490,7 +490,7 @@ public final class GltfMeshParser {
         return result;
     }
 
-    /** Override base entries from a sparse accessor; missing/out-of-range sparse indices are skipped. */
+    /** Override base entries from a sparse accessor; missing/out-of-range sparse views are skipped, base data kept. */
     private static void applySparseFloat(JsonObject accessor, JsonArray bufferViewsArray, List<byte[]> buffers,
                                           float[] result, int count, int componentCount) {
         JsonElement sparseElement = accessor.get("sparse");
@@ -504,14 +504,20 @@ public final class GltfMeshParser {
         }
         JsonObject indicesObject = getObject(sparse, "indices");
         JsonObject valuesObject = getObject(sparse, "values");
-        if (indicesObject == null || valuesObject == null) {
+        if (indicesObject == null || valuesObject == null || !valuesObject.has("bufferView")) {
             return;
         }
         long[] sparseIndices = readSparseIndices(bufferViewsArray, buffers, indicesObject, sparseCount);
-        float[] sparseValues = readViewFloats(bufferViewsArray, buffers,
-                valuesObject.get("bufferView").getAsInt(), optionalInt(valuesObject, "byteOffset", 0),
-                sparseCount, componentCount);
-        for (int k = 0; k < sparseCount && k < sparseIndices.length; k++) {
+        float[] sparseValues;
+        try {
+            sparseValues = readViewFloats(bufferViewsArray, buffers,
+                    valuesObject.get("bufferView").getAsInt(), optionalInt(valuesObject, "byteOffset", 0),
+                    sparseCount, componentCount);
+        } catch (RuntimeException ignored) {
+            // Missing/out-of-range sparse view: keep base data, skip the override.
+            sparseValues = new float[0];
+        }
+        for (int k = 0; k < sparseCount && k < sparseIndices.length && k < sparseValues.length; k++) {
             int index = (int) sparseIndices[k];
             if (index < 0 || index >= count) {
                 continue;
