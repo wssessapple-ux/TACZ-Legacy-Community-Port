@@ -34,6 +34,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 纯文本结构门禁：Mixin/Accessor/Invoker 归位 mixin 包 + 测试命名。
+      # ArchUnit 本体因 Java 8 toolchain 兼容问题暂缓，背景见 scripts/check-structure-gate.sh 注释。
+      - name: Structural gate (Mixin placement / test naming)
+        run: bash scripts/check-structure-gate.sh
+
       - name: Set up JDK 17（运行 Gradle）
         uses: actions/setup-java@v4
         with:
