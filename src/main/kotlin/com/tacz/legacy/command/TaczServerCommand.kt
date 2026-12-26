@@ -34,13 +34,31 @@ internal object TaczServerCommand : CommandBase() {
 
     override fun getRequiredPermissionLevel(): Int = 2
 
+    private val helpKeys = listOf(
+        "commands.tacz.help.help",
+        "commands.tacz.help.reload",
+        "commands.tacz.help.overwrite",
+        "commands.tacz.help.config",
+        "commands.tacz.help.debug",
+        "commands.tacz.help.attachment_lock",
+        "commands.tacz.help.dummy",
+        "commands.tacz.help.hide_tooltip_part",
+        "commands.tacz.help.pack",
+    )
+
+    private fun sendHelp(sender: ICommandSender) {
+        sender.sendMessage(TextComponentTranslation("commands.tacz.help.title"))
+        helpKeys.forEach { sender.sendMessage(TextComponentTranslation(it)) }
+    }
+
     override fun execute(server: MinecraftServer, sender: ICommandSender, args: Array<String>) {
-        if (args.isEmpty()) {
-            sender.sendMessage(TextComponentString(getUsage(sender)))
+        val sub = args.getOrElse(0) { "" }.lowercase(Locale.ROOT)
+        if (args.isEmpty() || sub == "help") {
+            sendHelp(sender)
             return
         }
 
-        when (args[0].lowercase(Locale.ROOT)) {
+        when (sub) {
             "reload" -> handleReload(sender)
             "overwrite" -> handleOverwrite(sender, args)
             "config" -> handleConfig(sender, args)
@@ -49,7 +67,7 @@ internal object TaczServerCommand : CommandBase() {
             "dummy" -> handleDummyAmmo(server, sender, args)
             "hide_tooltip_part" -> handleHideTooltipPart(server, sender, args)
             "pack" -> handlePack(server, sender, args)
-            else -> sender.sendMessage(TextComponentString(getUsage(sender)))
+            else -> sendHelp(sender)
         }
     }
 
@@ -65,7 +83,7 @@ internal object TaczServerCommand : CommandBase() {
         if (args.size == 1) {
             return getListOfStringsMatchingLastWord(
                 args,
-                listOf("reload", "overwrite", "config", "debug", "attachment_lock", "dummy", "hide_tooltip_part", "pack")
+                listOf("help", "reload", "overwrite", "config", "debug", "attachment_lock", "dummy", "hide_tooltip_part", "pack")
             )
         }
         if (args.size == 2 && args[0].equals("pack", true)) {
