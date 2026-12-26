@@ -79,7 +79,7 @@ public final class GltfMeshParser {
         Map<Integer, String> materialHints = resolveMaterialHints(materialsArray, texturesArray, imagesArray);
         GroupCollector collector = new GroupCollector();
 
-        if (!nodesArray.isEmpty()) {
+        if (nodesArray.size() > 0) {
             // Walk the scene node tree so per-node TRS composes correctly.
             List<Integer> roots = sceneRootNodes(root, nodesArray);
             Matrix4f identity = new Matrix4f();
@@ -107,7 +107,7 @@ public final class GltfMeshParser {
     private static List<Integer> sceneRootNodes(JsonObject root, JsonArray nodesArray) {
         List<Integer> roots = new ArrayList<>();
         JsonArray scenes = getArray(root, "scenes");
-        if (!scenes.isEmpty()) {
+        if (scenes.size() > 0) {
             int sceneIndex = optionalInt(root, "scene", 0);
             if (sceneIndex < 0 || sceneIndex >= scenes.size()) {
                 sceneIndex = 0;
