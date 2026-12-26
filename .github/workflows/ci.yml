@@ -40,14 +40,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # gradle.properties 里写的是本机 Windows JDK 绝对路径，CI 上不存在且会被当成
-      # URI 解析触发 URISyntaxException；这里清掉这两行本机路径。wrapper 分发源
-      # 保留仓库内的腾讯镜像（国内可达）；守护进程用 setup-java 的 JDK17，
-      # JDK8 编译 toolchain 由 foojay 自动 provision。
-      - name: Normalize build config on CI
-        run: |
-          sed -i -E '/^org\.gradle\.java\.home=/d; /^org\.gradle\.java\.installations\.paths=/d' gradle.properties
-
       - name: Set up Gradle (cache)
         uses: gradle/actions/setup-gradle@v4
 
@@ -101,10 +93,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Normalize build config on CI
-        run: |
-          sed -i -E '/^org\.gradle\.java\.home=/d; /^org\.gradle\.java\.installations\.paths=/d' gradle.properties
-
       - name: Set up Gradle (cache)
         uses: gradle/actions/setup-gradle@v4
 
@@ -129,3 +117,29 @@ jobs:
         with:
           name: TACZ-Legacy-Community-Port-jar
           path: build/release
+
+  # 主战场在 Windows：补一条仅编译的 Windows 校验，只跑 classes（不跑 test、不出包），
+  # 覆盖 LWJGL natives / OpenAL / 路径分隔符在 Windows 工具链下的编译兼容性。
+  # 与 Linux 守门并行，结果不阻塞出包。
+  compile-windows:
+    name: 编译校验（Windows）
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17（运行 Gradle）
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle (cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile main sources (Windows)
+        shell: pwsh
+        run: .\gradlew.bat classes --no-daemon
+        env:
+          GRADLE_OPTS: -Xmx3G
