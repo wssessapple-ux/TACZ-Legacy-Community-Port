@@ -40,7 +40,7 @@ jobs:
         run: bash scripts/check-structure-gate.sh
 
       - name: Set up JDK 17（运行 Gradle）
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -93,7 +93,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17（运行 Gradle）
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -135,7 +135,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17（运行 Gradle）
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
