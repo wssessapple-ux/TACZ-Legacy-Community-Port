@@ -137,12 +137,12 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
      * 链式引爆（trigger_on_explode）：被其他爆炸波及即把剩余引信压到极短窗口内自爆，
      * 用于一串手雷依次起爆；已自爆过的实体不再响应，防止循环。
      */
-    override fun hurt(source: DamageSource, amount: Float): Boolean {
+    override fun attackEntityFrom(source: DamageSource, amount: Float): Boolean {
         if (!world.isRemote && triggerOnExplode && !exploded && source.getDamageType() == "explosion") {
             fuseTicks = minOf(fuseTicks, CHAIN_DETONATE_TICKS)
             return true
         }
-        return super.hurt(source, amount)
+        return super.attackEntityFrom(source, amount)
     }
 
     /** 服务端位置包只接受位置，不接受服务端下发的旋转——本地旋转由 motion 精确推算。 */

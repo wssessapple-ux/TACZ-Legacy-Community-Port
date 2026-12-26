@@ -145,7 +145,7 @@ internal class MeleeItem : Item() {
     private fun selectAttackInfo(data: MeleeWeaponData, attackSide: Byte, combo: Int): MeleeAttackInfo? {
         val list = if (attackSide == 1.toByte()) data.attack.attackRight else data.attack.attackLeft
         if (list.isEmpty()) return null
-        return list[combo.floorMod(list.size)]
+        return list[Math.floorMod(combo, list.size)]
     }
 
     /** 原版暴击条件：下落中、未着地、不在水中、未骑乘。失明判定留后续。 */
