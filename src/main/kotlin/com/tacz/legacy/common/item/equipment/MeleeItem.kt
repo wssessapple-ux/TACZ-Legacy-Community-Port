@@ -37,10 +37,8 @@ internal class MeleeItem : Item() {
     override fun getSubItems(tab: net.minecraft.creativetab.CreativeTabs, items: NonNullList<ItemStack>) {
         if (!isInCreativeTab(tab)) return
         val snapshot = com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry.getSnapshot()
-        if (snapshot.melee.isEmpty()) {
-            items += ItemStack(this)
-            return
-        }
+        // 无 UGC 近战数据时不向创造栏补占位空栈：骨架物品仅由枪包数据填充，不展示裸壳。
+        if (snapshot.melee.isEmpty()) return
         snapshot.melee.values.forEach { entry ->
             val stack = ItemStack(this)
             setMeleeId(stack, entry.id)
@@ -99,7 +97,8 @@ internal class MeleeItem : Item() {
         if (attacker.world.isRemote) return
         val entry = EquipmentItemSupport.melee(getMeleeId(stack) ?: return) ?: return
         val data = entry.data
-        val info = selectAttackInfo(data, attackSide) ?: return
+        val combo = comboOf(stack, attackSide)
+        val info = selectAttackInfo(data, attackSide, combo) ?: return
 
         val player = attacker as? EntityPlayer
         val cooldownCategory = cooldownCategory(entry.id)
@@ -134,15 +133,19 @@ internal class MeleeItem : Item() {
 
         if (player != null) applyMovementImpulse(player, info)
 
+        // 本次挥砍成立后递增连击计数，左右侧分别计数；下一段按 combo % 段数轮播。
+        bumpCombo(stack, attackSide)
+
         TACZNetworkHandler.sendToTrackingEntity(
             ServerMessageMeleeSwing(attacker.entityId, entry.id.toString(), attackSide),
             attacker,
         )
     }
 
-    private fun selectAttackInfo(data: MeleeWeaponData, attackSide: Byte): MeleeAttackInfo? {
+    private fun selectAttackInfo(data: MeleeWeaponData, attackSide: Byte, combo: Int): MeleeAttackInfo? {
         val list = if (attackSide == 1.toByte()) data.attack.attackRight else data.attack.attackLeft
-        return list.firstOrNull()
+        if (list.isEmpty()) return null
+        return list[combo.floorMod(list.size)]
     }
 
     /** 原版暴击条件：下落中、未着地、不在水中、未骑乘。失明判定留后续。 */
@@ -186,6 +189,16 @@ internal class MeleeItem : Item() {
     private fun cooldownCategory(id: ResourceLocation): ResourceLocation =
         ResourceLocation(TACZLegacy.MOD_ID, "melee_${id.path}")
 
+    private fun comboOf(stack: ItemStack, side: Byte): Int =
+        stack.tagCompound?.getInteger(comboKey(side)) ?: 0
+
+    private fun bumpCombo(stack: ItemStack, side: Byte) {
+        ensureTag(stack).setInteger(comboKey(side), comboOf(stack, side) + 1)
+    }
+
+    private fun comboKey(side: Byte): String =
+        if (side == 1.toByte()) TAG_COMBO_RIGHT else TAG_COMBO_LEFT
+
     private fun ensureTag(stack: ItemStack): NBTTagCompound {
         val existing = stack.tagCompound
         if (existing != null) return existing
@@ -196,6 +209,8 @@ internal class MeleeItem : Item() {
 
     private companion object {
         const val TAG: String = "MeleeId"
+        const val TAG_COMBO_LEFT: String = "MeleeComboLeft"
+        const val TAG_COMBO_RIGHT: String = "MeleeComboRight"
         const val CRIT_MULTIPLIER: Double = 1.5
     }
 }

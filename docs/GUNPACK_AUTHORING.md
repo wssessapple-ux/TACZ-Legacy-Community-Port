@@ -231,8 +231,8 @@
 
 - **自定义粒子表达式**：`particle_definitions/` 目前只登记 ID，**不渲染**；枪口火光 / 烟雾这类自定义粒子可能不出现。
 - **枪数据未接**：`charging`（蓄力开火：客户端蓄力进度状态机 + 服务端开火判定）尚未接入，写了不会生效。`allow_ammo_unload` 已接入手动卸弹；脚本 `unload_ammo` 钩子尚未注册，暂不支持脚本自定义卸弹逻辑。
-- **UGC 爆炸参数**：`destroy_multiplier` 已接入（按倍率放大拆块初始范围，不影响伤害）；`trigger_on_explode`、`screen_shake_time` / `screen_shake_amplitude` 已解析进数据模型，实体行为尚未接入。
-- **UGC 近战**：OBB 翻滚角 `roll` 已接入（绕前向轴旋转命中盒）；`movement.speed`（挥砍前冲量）已接入；左右攻击多段 combo / 轮换（当前只取每侧首条）、攻击段 `delay`、`movement.delay`（冲量延迟）、`draw_time` / `put_away_time` 尚未接入；`enchantment_value` 受 1.12.2 物品 API 限制（附魔能力无 stack 入参，原版调用方拿不到物品数据），当前硬编码 14，与上游口径一致。
+- **UGC 爆炸参数**：`destroy_multiplier` 已接入（按倍率放大拆块初始范围，不影响伤害）；`trigger_on_explode` 已接入（被其他爆炸波及即在 3 tick 内链式自爆）；`screen_shake_time` / `screen_shake_amplitude` 已解析进数据模型，客户端震屏尚未接入。
+- **UGC 近战**：OBB 翻滚角 `roll` 已接入（绕前向轴旋转命中盒）；`movement.speed`（挥砍前冲量）已接入；左右攻击多段 combo 轮换已接入（按连击计数 `combo % 段数` 轮播左右各自序列）；攻击段 `delay`、`movement.delay`（冲量延迟）、`draw_time` / `put_away_time` 尚未接入；`enchantment_value` 受 1.12.2 物品 API 限制（附魔能力无 stack 入参，原版调用方拿不到物品数据），当前硬编码 14，与上游口径一致。
 - **UGC 投掷物**：实体直撞 `hit_damage` 已接入（命中非投掷者的生物按配置出投掷伤害，命中后反弹）；`put_away_time`；闪光 / 烟雾 / 粘性 / 区域云等实体类型分支留空，当前统一走爆炸手雷物理。
 - **UGC 消耗品未接**：`draw_time` / `put_away_time`。
 - **UGC 第三人称动作回放 TODO**：捏雷 / 抛出 / 中断（投掷物）、挥砍姿态 / 音效（近战）、饮用 / 进食动作 / 音效（消耗品）报文已送达客户端，回放尚未接入，其他玩家暂看不到 UGC 物品动作。

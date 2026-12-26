@@ -37,10 +37,8 @@ internal class ThrowableItem : Item() {
     override fun getSubItems(tab: net.minecraft.creativetab.CreativeTabs, items: NonNullList<ItemStack>) {
         if (!isInCreativeTab(tab)) return
         val snapshot = com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry.getSnapshot()
-        if (snapshot.throwables.isEmpty()) {
-            items += ItemStack(this)
-            return
-        }
+        // 无 UGC 投掷物数据时不向创造栏补占位空栈：骨架物品仅由枪包数据填充，不展示裸壳。
+        if (snapshot.throwables.isEmpty()) return
         snapshot.throwables.values.forEach { entry ->
             val stack = ItemStack(this)
             setThrowableId(stack, entry.id)

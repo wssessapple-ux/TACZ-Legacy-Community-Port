@@ -32,10 +32,8 @@ internal class ConsumableItem : Item() {
     override fun getSubItems(tab: net.minecraft.creativetab.CreativeTabs, items: NonNullList<ItemStack>) {
         if (!isInCreativeTab(tab)) return
         val snapshot = com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry.getSnapshot()
-        if (snapshot.consumables.isEmpty()) {
-            items += ItemStack(this)
-            return
-        }
+        // 无 UGC 消耗品数据时不向创造栏补占位空栈：骨架物品仅由枪包数据填充，不展示裸壳。
+        if (snapshot.consumables.isEmpty()) return
         snapshot.consumables.values.forEach { entry ->
             val stack = ItemStack(this)
             setConsumableId(stack, entry.id)

@@ -59,6 +59,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
     private var explodeDamage: Float = DAMAGE_BASELINE
     private var destroyBlocks: Boolean = false
     private var destroyMultiplier: Float = 1.0f
+    private var triggerOnExplode: Boolean = false
+    private var exploded: Boolean = false
 
     constructor(world: World) : super(world) {
         setSize(0.3f, 0.3f)
@@ -101,6 +103,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             explodeDamage = it.damage.toFloat()
             destroyBlocks = it.destroyBlocks
             destroyMultiplier = it.destroyMultiplier
+            triggerOnExplode = it.triggerOnExplode
         }
     }
 
@@ -129,6 +132,18 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
 
     /** 定时引信：命中不触发爆炸，留空实现。 */
     override fun onImpact(result: RayTraceResult) = Unit
+
+    /**
+     * 链式引爆（trigger_on_explode）：被其他爆炸波及即把剩余引信压到极短窗口内自爆，
+     * 用于一串手雷依次起爆；已自爆过的实体不再响应，防止循环。
+     */
+    override fun hurt(source: DamageSource, amount: Float): Boolean {
+        if (!world.isRemote && triggerOnExplode && !exploded && source.getDamageType() == "explosion") {
+            fuseTicks = minOf(fuseTicks, CHAIN_DETONATE_TICKS)
+            return true
+        }
+        return super.hurt(source, amount)
+    }
 
     /** 服务端位置包只接受位置，不接受服务端下发的旋转——本地旋转由 motion 精确推算。 */
     @SideOnly(Side.CLIENT)
@@ -265,6 +280,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
 
     /** 生命周期结束钩子：explode 类型在此爆炸；其余类型（闪/烟/粘/云）后续实现。 */
     private fun onLifeEnd() {
+        if (exploded) return
+        exploded = true
         if (world.isRemote) return
         var guard = 0
         while (collidesBox(entityBoundingBox) && guard < 4) {
@@ -374,6 +391,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         compound.setFloat("Damage", explodeDamage)
         compound.setBoolean("DestroyBlocks", destroyBlocks)
         compound.setBoolean("BrokeOnGround", brokeOnGround)
+        compound.setBoolean("TriggerOnExplode", triggerOnExplode)
         compound.setString("TailParticle", tailParticleName ?: "")
     }
 
@@ -388,6 +406,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         explodeDamage = compound.getFloat("Damage")
         destroyBlocks = compound.getBoolean("DestroyBlocks")
         brokeOnGround = compound.getBoolean("BrokeOnGround")
+        triggerOnExplode = compound.getBoolean("TriggerOnExplode")
         tailParticleName = compound.getString("TailParticle").ifEmpty { null }
     }
 
@@ -430,5 +449,6 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         const val MAX_LIFE_BASELINE = 100
         const val RADIUS_BASELINE = 2.5f
         const val DAMAGE_BASELINE = 10.0f
+        const val CHAIN_DETONATE_TICKS = 3
     }
 }
