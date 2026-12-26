@@ -1,0 +1,16 @@
+# Dependabot 配置：仅跟踪 GitHub Actions 版本。
+#
+# 说明：本项目为 MC 1.12.2 Forge 模组，编译期依赖（RFG 反编译、Kotlin 插件、shadow、
+# junit 等）升级牵动反编译链路，值守期不交给 Dependabot 自动提 PR；这里只盯 CI 编排层
+# 的 action，升级独立、风险低。Maven/Gradle 依赖版本需人工评估后再动。
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      # 周一生成，便于值守时集中处理
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
