@@ -193,26 +193,31 @@ public final class ObjMeshParser {
     // coordinate / normal parsing
     // ---------------------------------------------------------------------
 
-    /** Read {@code count} numeric components from a {@code v}/{@code vt} line; missing ones default to 0. */
+    /** Read {@code count} numeric components from a {@code v}/{@code vt} line; missing/non-finite ones default to 0. */
     private static float[] readCoord(String[] parts, int count) {
         float[] out = new float[count];
         for (int i = 0; i < count; i++) {
-            out[i] = parts.length > i + 1 ? safeFloat(parts[i + 1], 0.0F) : 0.0F;
+            out[i] = finite(parts.length > i + 1 ? safeFloat(parts[i + 1], 0.0F) : 0.0F, 0.0F);
         }
         return out;
     }
 
-    /** Read an explicit normal, normalize it; a zero vector becomes an up-axis placeholder. */
+    /** Read an explicit normal, normalize it; a zero/non-finite vector becomes an up-axis placeholder. */
     private static float[] readNormal(String[] parts) {
-        float x = parts.length > 1 ? safeFloat(parts[1], 0.0F) : 0.0F;
-        float y = parts.length > 2 ? safeFloat(parts[2], 0.0F) : 0.0F;
-        float z = parts.length > 3 ? safeFloat(parts[3], 0.0F) : 0.0F;
+        float x = finite(parts.length > 1 ? safeFloat(parts[1], 0.0F) : 0.0F, 0.0F);
+        float y = finite(parts.length > 2 ? safeFloat(parts[2], 0.0F) : 0.0F, 0.0F);
+        float z = finite(parts.length > 3 ? safeFloat(parts[3], 0.0F) : 0.0F, 0.0F);
         float len = (float) Math.sqrt(x * x + y * y + z * z);
         if (len > 1.0E-6F) {
             return new float[]{x / len, y / len, z / len};
         }
         // Degenerate normal: do not feed a zero vector to the renderer; use +Y as a placeholder.
         return new float[]{0.0F, 1.0F, 0.0F};
+    }
+
+    /** Keep a non-finite (NaN / ±Inf) coordinate out of the mesh, falling back to {@code fallback}. */
+    private static float finite(float value, float fallback) {
+        return Float.isFinite(value) ? value : fallback;
     }
 
     // ---------------------------------------------------------------------

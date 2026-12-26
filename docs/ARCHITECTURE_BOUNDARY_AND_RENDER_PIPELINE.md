@@ -68,8 +68,8 @@ MeshVboStats 遥测（F3 右侧三行）
 
 `java/com/tacz/legacy/client/resource/mesh/StaticMeshData.java`
 
-- 字段：`float[] positions`、`float[] uvs`、`float[] normals`、`int[] indices`，四者对齐同一张索引表。
-- 管线当前只表达固定管线能画的子集：**骨骼蒙皮、形变目标、节点层级动画、多材质组、切线 / 副切线一律丢弃**。
+- 字段：`float[] positions`、`float[] uvs`、`float[] normals`、`int[] indices`，四者对齐同一张索引表，按材质拆成一个或多个 `MeshGroup`。
+- 管线当前只表达固定管线能画的子集：**骨骼蒙皮、形变目标、节点骨骼动画、切线 / 副切线、第二 UV 通道一律丢弃**；节点静态 TRS（平移 / 旋转 / 缩放）已在解析层合成到世界矩阵。
 - 提供 `getVertexCount()` / `isEmpty()` 等只读访问。
 
 ### 3.3 网格包装：`Mesh`
@@ -158,7 +158,7 @@ MeshVboStats 遥测（F3 右侧三行）
 
 | 层级 | 缓存归属 | 失效 / 释放方式 |
 | --- | --- | --- |
-| `StaticMeshData` | `TACZClientAssetManager` 的两个 mesh map | 资源重载时 `gltfMeshes` 纳入清空；**`objMeshes` 尚未纳入重载清理**（见已知限制） |
+| `StaticMeshData` | `TACZClientAssetManager` 的两个 mesh map | 资源重载时 `gltfMeshes` 与 `objMeshes` 一并纳入 `clear()` 清空 |
 | `Mesh` / `MeshVbo` | `GltfMeshRenderer` 的三个缓存 map | 按键跨帧复用；几何参数变更走 `markDirty()` 下帧重传 |
 | Bedrock 配件烘焙 Mesh | `BedrockAttachmentModel` 实例懒缓存；物品栏 TEISR 另按模型位置缓存 | 第三人称用腰射态网格；第一人称按瞄准进度选腰射/开镜态两份网格，开镜态剔除 ADS-hide 件子树；stencil 临时揭示件、功能件、曲线件、noStencil 降级路径仍走 immediate；资源重载时 `TACZClientAssetManager` 遍历附件索引并调 TEISR `releaseBakedMeshes()` 回收 |
 | 单网格 VBO | `MeshVbo` | `Mesh.destroyVbo()` → `MeshVbo.destroy()` 释放缓冲 |
@@ -170,9 +170,10 @@ MeshVboStats 遥测（F3 右侧三行）
 
 ## 6. 已知限制与演进中
 
-- **无骨骼 / 节点动画**：自研 OBJ 解析器挂骨骼 mesh 仍在规划（#145）。
+- **无骨骼 / 节点骨骼动画**：自研静态解析器挂骨骼 mesh 仍在规划（#145）；节点静态 TRS 已合成，骨骼蒙皮 / morph 仍丢弃。
 - **无 Forge 原生 OBJ 静态外壳**：待评估（#146）。
-- **VBO 离屏 / 重载批量释放未接全**，且 `objMeshes` 未纳入资源重载清理（#160）。
+- **VBO 离屏批量释放钩子未接全**；`gltfMeshes` / `objMeshes` 解析缓存已纳入资源重载 `clear()`（#160 剩余部分为离屏 / 退出世界的批量回收）。
+- **静态网格解析现状**：GLTF 支持节点层级 TRS、TRIANGLES / STRIP / FAN 三角化、sparse accessor 容错、`baseColorTexture` 图片 URI 捕获为材质 hint；纹理像素解码、第二 UV、双面 / 透明材质仍未接。
 - **高倍镜 FBO 黑屏**：攻坚中；镜片 stencil 渲染见 `SCOPE_RENDER_MIGRATION_PLAN.md`。
 - Bedrock 模型与静态网格两套路径并存，尚未统一到一套渲染调度。
 - 静态管线未实现蓝图中的 RenderData / RenderPass / Dispatcher / Feature 插件化结构。
