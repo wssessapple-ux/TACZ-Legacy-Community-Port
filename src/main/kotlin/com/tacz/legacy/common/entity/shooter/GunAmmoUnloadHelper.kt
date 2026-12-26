@@ -70,7 +70,7 @@ internal object GunAmmoUnloadHelper {
                 val count = minOf(remaining, stackSize)
                 val ammoStack = ItemStack(LegacyItems.AMMO, count)
                 (ammoStack.item as IAmmo).setAmmoId(ammoStack, ammoId)
-                shooter.spawnAtLocation(ammoStack)
+                shooter.dropItem(ammoStack, false)
                 remaining -= count
             }
         }
