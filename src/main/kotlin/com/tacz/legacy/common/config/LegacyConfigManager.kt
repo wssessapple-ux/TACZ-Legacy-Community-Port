@@ -5,6 +5,7 @@ import net.minecraftforge.common.config.Configuration
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent
 import net.minecraftforge.fml.relauncher.Side
 import java.io.File
+import java.util.Locale
 
 /**
  * 上游 data tag `tacz:interact_key/whitelist` 的 tacz 条目内建默认集。
@@ -54,6 +55,8 @@ internal data class CommonConfigValues(
     var serverHitboxOffset: Double = 3.0,
     var serverHitboxLatencyFix: Boolean = true,
     var serverHitboxLatencyMaxSaveMs: Double = 1000.0,
+    /** 被禁用的本地枪包 key（packKeyOf：小写、去 .zip）。扫描时跳过，远程同步包不受此清单影响。 */
+    var disabledPacks: List<String> = emptyList(),
 )
 
 internal data class ClientConfigValues(
@@ -252,6 +255,28 @@ internal object LegacyConfigManager {
         cfg.save()
     }
 
+    /** 禁用清单的归一化 key 集合（小写、去 .zip）。 */
+    internal fun disabledPackKeys(): Set<String> =
+        common.disabledPacks.map { packKeyOfLocal(it) }.toSet()
+
+    internal fun isPackDisabled(rawName: String): Boolean =
+        packKeyOfLocal(rawName) in disabledPackKeys()
+
+    /** 加入/移出禁用清单并落盘；无变化时不写文件。 */
+    internal fun setPackDisabled(rawName: String, disabled: Boolean): Unit {
+        val key = packKeyOfLocal(rawName)
+        val current = common.disabledPacks.map { packKeyOfLocal(it) }.toMutableSet()
+        val changed = if (disabled) current.add(key) else current.remove(key)
+        if (!changed) return
+        common.disabledPacks = current.toList()
+        val cfg = commonConfig ?: return
+        cfg.get("gunpack", "DisabledPacks", emptyArray<String>()).set(common.disabledPacks.toTypedArray())
+        cfg.save()
+    }
+
+    private fun packKeyOfLocal(name: String): String =
+        name.trim().lowercase(Locale.ROOT).removeSuffix(".zip")
+
     internal fun getModConfigDirectory(): File? = modConfigDirectory
 
     /**
@@ -361,6 +386,11 @@ internal object LegacyConfigManager {
                 "GlobalBulletSpeedModifier", "ammo", 2.0f, 0.01f, 20.0f,
                 "Global bullet speed modifier."
             ).toDouble()
+
+            common.disabledPacks = cfg.getStringList(
+                "DisabledPacks", "gunpack", emptyArray(),
+                "Disabled local gun packs (folder/zip name, case-insensitive). Matching packs are skipped on reload. Remote packs synced by the server are not affected."
+            ).toList()
 
             common.legacyDefaultPackDebug = cfg.getBoolean(
                 "DefaultPackDebug", "other", false,

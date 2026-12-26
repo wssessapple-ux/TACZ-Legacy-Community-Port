@@ -1,10 +1,13 @@
 package com.tacz.legacy.command
 
+import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.config.ServerToggleKey
 import com.tacz.legacy.common.foundation.TaczDebugState
 import com.tacz.legacy.common.item.GunTooltipPart
 import com.tacz.legacy.common.resource.DefaultGunPackExporter
+import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
+import com.tacz.legacy.common.resource.packKeyOf
 import net.minecraft.command.CommandBase
 import net.minecraft.command.CommandException
 import net.minecraft.command.ICommandSender
@@ -14,6 +17,7 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.util.math.BlockPos
 import net.minecraft.util.text.TextComponentString
 import net.minecraft.util.text.TextComponentTranslation
+import java.io.File
 import java.util.Locale
 
 internal object TaczServerCommand : CommandBase() {
@@ -26,7 +30,7 @@ internal object TaczServerCommand : CommandBase() {
     override fun getName(): String = "tacz"
 
     override fun getUsage(sender: ICommandSender): String =
-        "/tacz reload | overwrite <true|false> | config <default_table_limit|server_shoot_network_check|server_shoot_cooldown_check> <true|false> | debug <true|false> | attachment_lock [player] <true|false> | dummy [player] <amount> | hide_tooltip_part [player] <mask>"
+        "/tacz reload | overwrite <true|false> | config <default_table_limit|server_shoot_network_check|server_shoot_cooldown_check> <true|false> | debug <true|false> | attachment_lock [player] <true|false> | dummy [player] <amount> | hide_tooltip_part [player] <mask> | pack <list|disable <name>|enable <name>|reload>"
 
     override fun getRequiredPermissionLevel(): Int = 2
 
@@ -44,6 +48,7 @@ internal object TaczServerCommand : CommandBase() {
             "attachment_lock" -> handleAttachmentLock(server, sender, args)
             "dummy" -> handleDummyAmmo(server, sender, args)
             "hide_tooltip_part" -> handleHideTooltipPart(server, sender, args)
+            "pack" -> handlePack(server, sender, args)
             else -> sender.sendMessage(TextComponentString(getUsage(sender)))
         }
     }
@@ -60,8 +65,16 @@ internal object TaczServerCommand : CommandBase() {
         if (args.size == 1) {
             return getListOfStringsMatchingLastWord(
                 args,
-                listOf("reload", "overwrite", "config", "debug", "attachment_lock", "dummy", "hide_tooltip_part")
+                listOf("reload", "overwrite", "config", "debug", "attachment_lock", "dummy", "hide_tooltip_part", "pack")
             )
+        }
+        if (args.size == 2 && args[0].equals("pack", true)) {
+            return getListOfStringsMatchingLastWord(args, listOf("list", "disable", "enable", "reload"))
+        }
+        if (args.size == 3 && args[0].equals("pack", true) &&
+            (args[1].equals("disable", true) || args[1].equals("enable", true))
+        ) {
+            return getListOfStringsMatchingLastWord(args, collectPackKeys())
         }
         if (args.size == 2 && (args[0].equals("overwrite", true) || args[0].equals("debug", true))) {
             return getListOfStringsMatchingLastWord(args, listOf("true", "false"))
@@ -169,6 +182,76 @@ internal object TaczServerCommand : CommandBase() {
             GunTooltipPart.setHideFlags(gunStack, mask)
             sender.sendMessage(TextComponentString("[TACZ] set tooltip mask=${mask} for ${player.name}."))
         }
+    }
+
+    private fun handlePack(server: MinecraftServer, sender: ICommandSender, args: Array<String>) {
+        val sub = args.getOrElse(1) { "" }.lowercase(Locale.ROOT)
+        when (sub) {
+            "list" -> handlePackList(sender)
+            "disable" -> handlePackSet(sender, args, true)
+            "enable" -> handlePackSet(sender, args, false)
+            "reload" -> handleReload(sender)
+            else -> sender.sendMessage(TextComponentString(getUsage(sender)))
+        }
+    }
+
+    private fun collectPackKeys(): List<String> {
+        val gameDir = LegacyConfigManager.getGameDirectory() ?: return emptyList()
+        val packsRoot = File(gameDir, TACZLegacy.MOD_ID)
+        val disk = packsRoot.listFiles()
+            ?.filter { it.isDirectory || (it.isFile && it.name.lowercase(Locale.ROOT).endsWith(".zip")) }
+            ?.map { packKeyOf(it.name) }
+            .orEmpty()
+        val loaded = TACZGunPackRuntimeRegistry.getSnapshot().packs.values.map { packKeyOf(it.sourceFile.name) }
+        return (disk + loaded).distinct().sorted()
+    }
+
+    private fun handlePackList(sender: ICommandSender) {
+        val gameDir = LegacyConfigManager.getGameDirectory() ?: run {
+            sender.sendMessage(TextComponentTranslation("commands.tacz.pack.no_dir"))
+            return
+        }
+        val packsRoot = File(gameDir, TACZLegacy.MOD_ID)
+        val diskKeys = packsRoot.listFiles()
+            ?.filter { it.isDirectory || (it.isFile && it.name.lowercase(Locale.ROOT).endsWith(".zip")) }
+            ?.map { packKeyOf(it.name) }
+            .orEmpty()
+        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        val loadedByKey = snapshot.packs.values.associateBy { packKeyOf(it.sourceFile.name) }
+        val disabled = LegacyConfigManager.disabledPackKeys()
+        val allKeys = (diskKeys + loadedByKey.keys).distinct().sorted()
+
+        sender.sendMessage(TextComponentTranslation("commands.tacz.pack.list.header", allKeys.size))
+        for (key in allKeys) {
+            val pack = loadedByKey[key]
+            val info = pack?.infoByNamespace?.values?.firstOrNull()
+            val display = info?.name ?: key
+            val version = info?.version ?: "-"
+            val authors = info?.authors?.joinToString(", ")?.ifEmpty { "-" } ?: "-"
+            val state = when {
+                key in disabled -> "§cdisabled"
+                pack != null -> "§aenabled"
+                else -> "§7unknown"
+            }
+            sender.sendMessage(TextComponentString("§7- §f$key §7| $display §7| v$version §7| $authors §7| $state"))
+        }
+    }
+
+    private fun handlePackSet(sender: ICommandSender, args: Array<String>, disabled: Boolean) {
+        if (args.size < 3) {
+            sender.sendMessage(TextComponentString(getUsage(sender)))
+            return
+        }
+        val raw = args[2]
+        val key = packKeyOf(raw)
+        if (key !in collectPackKeys()) {
+            sender.sendMessage(TextComponentTranslation("commands.tacz.pack.not_found", raw))
+            return
+        }
+        LegacyConfigManager.setPackDisabled(raw, disabled)
+        handleReload(sender)
+        val feedback = if (disabled) "commands.tacz.pack.disabled" else "commands.tacz.pack.enabled"
+        sender.sendMessage(TextComponentTranslation(feedback, key))
     }
 
     private fun resolvePlayer(

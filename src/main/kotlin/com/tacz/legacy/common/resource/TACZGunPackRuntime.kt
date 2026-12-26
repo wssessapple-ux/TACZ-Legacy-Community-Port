@@ -12,6 +12,7 @@ import com.google.gson.JsonSyntaxException
 import com.google.gson.annotations.SerializedName
 import com.google.gson.stream.JsonReader
 import com.tacz.legacy.TACZLegacy
+import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.api.event.GunPackReloadedEvent
 import com.tacz.legacy.api.modifier.JsonProperty
 import com.tacz.legacy.api.modifier.Modifier
@@ -515,7 +516,7 @@ internal object TACZGunPackRuntimeRegistry {
         TACZDataScriptManager.reload()
         val previousSnapshot = snapshot
         val loaded = try {
-            TACZGunPackScanner.scan(packsRoot)
+            TACZGunPackScanner.scan(packsRoot, LegacyConfigManager.disabledPackKeys())
         } catch (throwable: Throwable) {
             val issue = "Gun pack reload failed; keeping previous runtime snapshot (${throwable.message ?: throwable.javaClass.simpleName})."
             TACZLegacy.logger.error("[GunPackRuntime] {}", issue, throwable)
@@ -705,7 +706,7 @@ internal object TACZGunPackScanner {
     private val CONSUMABLE_INDEX_PATTERN: Pattern =
         Pattern.compile("^data/([a-z0-9_.-]+)/index/consumable/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
 
-    internal fun scan(packsRoot: File): TACZRuntimeSnapshot {
+    internal fun scan(packsRoot: File, disabledKeys: Set<String> = emptySet()): TACZRuntimeSnapshot {
         if (!packsRoot.exists()) {
             packsRoot.mkdirs()
         }
@@ -713,7 +714,8 @@ internal object TACZGunPackScanner {
 
         val entries = packsRoot.listFiles()?.sortedBy { it.name.lowercase(Locale.ROOT) }.orEmpty()
         val validCandidates = entries.filter {
-            it.isDirectory || (it.isFile && it.name.lowercase(Locale.ROOT).endsWith(".zip"))
+            (it.isDirectory || (it.isFile && it.name.lowercase(Locale.ROOT).endsWith(".zip"))) &&
+                packKeyOf(it.name) !in disabledKeys
         }
         // 服务端同步下来的远程包：本地同名包按"本地兜底、远程同路径覆盖"合并；本地没有的走内存源解析。
         val remotePacks = TACZRemotePackStore.snapshot()
