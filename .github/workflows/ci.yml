@@ -20,10 +20,16 @@ on:
   pull_request:
     branches: [master]
 
+# 同分支连续 push 时取消尚未跑完的旧任务，避免白烧 runner 分钟。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   compile:
     name: 编译守门（main classes）
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,6 +68,21 @@ jobs:
           name: test-results
           path: build/test-results/test
 
+      # 采集单测覆盖率：build.gradle.kts 已配 jacocoTestReport 的 xml/html 报告，
+      # 这里在 test 之后生成并上传，仅留存报告，不做覆盖率门槛拦截。
+      - name: Generate coverage report
+        if: always()
+        run: ./gradlew jacocoTestReport --no-daemon -Dorg.gradle.java.home=$JAVA_HOME
+        env:
+          GRADLE_OPTS: -Xmx3G
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco
+          path: build/reports/jacoco
+
   # 编译/单测守门通过后再出可加载成品包。
   # 产物为 build/libs 下 reobf 回混淆 jar；剔除 -dev 开发包与 -sources 包，
   # 避免把 deobf 命名、干净环境加载不了的 Dev 包传上去。仅出 artifact，不发 Release。
@@ -69,6 +90,7 @@ jobs:
     name: 出包（reobf jar）
     needs: compile
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
