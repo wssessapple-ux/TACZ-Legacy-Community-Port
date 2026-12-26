@@ -123,6 +123,7 @@ gradlew.bat build
 - 架构与渲染蓝图：[docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md](./docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md)
 - 资产与第三方组件清单：[docs/ASSETS.md](./docs/ASSETS.md)
 - 枪包制作者指南：[docs/GUNPACK_AUTHORING.md](./docs/GUNPACK_AUTHORING.md)
+- 枪包兼容矩阵：[docs/COMPATIBILITY_MATRIX.md](./docs/COMPATIBILITY_MATRIX.md)
 - 语言本地化指南：[docs/LOCALIZATION.md](./docs/LOCALIZATION.md)
 - 生存合成配方：[docs/CRAFTING.md](./docs/CRAFTING.md)
 - Copilot 协作指引：`.github/copilot-instructions.md`
