@@ -30,6 +30,9 @@ internal enum class TACZAudioProbeStatus(val dedicatedCompatible: Boolean) {
     MISSING(false),
     INVALID_OGG_CAPTURE(false),
     INVALID_VORBIS_IDENTIFICATION(false),
+    INVALID_OPUS_IN_OGG(false),
+    INVALID_MP3(false),
+    EMPTY_FILE(false),
     IO_ERROR(false),
     UNTRACKED(false),
 }

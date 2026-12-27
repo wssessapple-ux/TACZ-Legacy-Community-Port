@@ -41,6 +41,8 @@
 ### 当前仍未完成的内容
 
 - `minecraft:*` 命名但实际上在 pack / classpath 中缺失的动画音效，仍会在 manifest 中被标成 `MISSING` 并在 direct backend 下 `DROPPED`；这类引用需要继续做分类处置，而不是继续把它们喂给旧声音栈。
+- 裸名引用在精确路径未命中时，会按文件名在各 namespace 的 `tacz_sounds/`、`sounds/` 树下递归兜底（目录包与 zip 包均覆盖），避免音源放在 `<枪型>/<名>.ogg` 嵌套子目录时被误判 `MISSING`。
+- **已知限制（不补音源文件）**：对照上游 MCModderAnchor/TACZ，默认包动画引用的细化动作音效（`raise` / `drop` / 细化 `reload` / `inspect` 等）上游原版同样未附音源，本仓音源未漏带；这部分属上游素材占位缺失，不从游戏原声、音效库或其他枪包拷贝音频。第三方枪包缺音效归包作者。
 - normalize / cache 策略当前已经足以支撑 smoke 与主链播放，但长期仍可继续优化（例如更细粒度的缓存生命周期与资源统计）。
 - dedicated backend 的设计文档已从“待实现”切换为“已落地，需要继续文档化与边界收口”。
 
@@ -50,7 +52,8 @@
 
 - `SUPPORTED_OGG_VORBIS`：允许继续提交到 `vanilla-minecraft`
 - `MISSING` / `UNTRACKED`：只有当 `Minecraft 1.12.2` 的资源管理器能够真实解析 `sounds/<path>.ogg` 时才允许提交；否则直接 `DROPPED`
-- `INVALID_OGG_CAPTURE` / `INVALID_VORBIS_IDENTIFICATION` / `IO_ERROR`：直接 `DROPPED`
+- `INVALID_OGG_CAPTURE` / `INVALID_VORBIS_IDENTIFICATION` / `INVALID_OPUS_IN_OGG` / `INVALID_MP3` / `EMPTY_FILE` / `IO_ERROR`：直接 `DROPPED`
+  - 直连 OpenAL 后端经 JOrbis 仅解码 **Ogg Vorbis**；Opus-in-Ogg、MP3、空文件与损坏头在探针阶段即细分标注，仅用于诊断与门禁分类，引擎不尝试解码。
 
 这意味着旧 `SoundHandler` 路径仍可作为调试回退，但已经不会再是默认 smoke / 默认可听主链。
 

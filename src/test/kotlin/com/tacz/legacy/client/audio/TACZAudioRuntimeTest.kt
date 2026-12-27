@@ -79,6 +79,68 @@ class TACZAudioRuntimeTest {
     }
 
     @Test
+    fun `bare sound name resolves by filename under nested tacz_sounds directory`() {
+        val root = Files.createTempDirectory("tacz-audio-runtime-nested")
+        val assetPath = root.resolve("assets/example/tacz_sounds/aa12/aa12_raise.ogg")
+        Files.createDirectories(assetPath.parent)
+        copyRealVorbisOgg(assetPath)
+
+        // 裸名（minecraft namespace）且不带子目录；扁平候选路径覆盖不到嵌套子目录，
+        // 应走按文件名递归兜底命中。
+        val soundId = ResourceLocation("minecraft", "aa12_raise")
+        TACZAudioRuntime.reload(
+            listOf(root.toFile()),
+            mapOf(soundId to setOf(TACZAudioReference(sourceType = "animation-keyframe", key = "raise"))),
+        )
+
+        val descriptor = TACZAudioRuntime.getManifest().entries[soundId]
+        assertNotNull(descriptor)
+        descriptor ?: return
+        assertTrue(descriptor.exists)
+        assertEquals(TACZAudioProbeStatus.SUPPORTED_OGG_VORBIS, descriptor.probeStatus)
+    }
+
+    @Test
+    fun `probe classifies MP3 empty and opus-in-ogg assets separately`() {
+        val root = Files.createTempDirectory("tacz-audio-runtime-codec")
+
+        // MP3：ID3v2 标签头。
+        val mp3Path = root.resolve("assets/example/tacz_sounds/mp3/clip.ogg")
+        Files.createDirectories(mp3Path.parent)
+        Files.write(mp3Path, byteArrayOf(73, 68, 51, 0, 0, 0, 0))
+
+        // 空文件：0 字节。
+        val emptyPath = root.resolve("assets/example/tacz_sounds/empty/clip.ogg")
+        Files.createDirectories(emptyPath.parent)
+        Files.write(emptyPath, ByteArray(0))
+
+        // Opus-in-Ogg：OggS 页首包为 OpusHead。
+        val opusPath = root.resolve("assets/example/tacz_sounds/opus/clip.ogg")
+        Files.createDirectories(opusPath.parent)
+        val opusPacket = ByteArray(19)
+        "OpusHead".toByteArray(StandardCharsets.US_ASCII).copyInto(opusPacket)
+        opusPacket[8] = 1
+        Files.write(opusPath, createOggFirstPage(opusPacket))
+
+        val mp3Id = ResourceLocation("example", "tacz_sounds/mp3/clip")
+        val emptyId = ResourceLocation("example", "tacz_sounds/empty/clip")
+        val opusId = ResourceLocation("example", "tacz_sounds/opus/clip")
+        TACZAudioRuntime.reload(
+            listOf(root.toFile()),
+            mapOf(
+                mp3Id to setOf(TACZAudioReference(sourceType = "server-sound", key = "shoot")),
+                emptyId to setOf(TACZAudioReference(sourceType = "server-sound", key = "shoot")),
+                opusId to setOf(TACZAudioReference(sourceType = "server-sound", key = "shoot")),
+            ),
+        )
+
+        val manifest = TACZAudioRuntime.getManifest().entries
+        assertEquals(TACZAudioProbeStatus.INVALID_MP3, manifest[mp3Id]?.probeStatus)
+        assertEquals(TACZAudioProbeStatus.EMPTY_FILE, manifest[emptyId]?.probeStatus)
+        assertEquals(TACZAudioProbeStatus.INVALID_OPUS_IN_OGG, manifest[opusId]?.probeStatus)
+    }
+
+    @Test
     fun `diagnostic backend records animation and server requests`() {
         System.setProperty("tacz.audio.backend", "diagnostic")
         val root = Files.createTempDirectory("tacz-audio-runtime-diagnostic")
@@ -244,6 +306,22 @@ class TACZAudioRuntimeTest {
             out.write(1)
             out.write(identificationPacket.size)
             out.write(identificationPacket)
+            out.toByteArray()
+        }
+    }
+
+    private fun createOggFirstPage(firstPacket: ByteArray): ByteArray {
+        return ByteArrayOutputStream().use { out ->
+            out.write("OggS".toByteArray(StandardCharsets.US_ASCII))
+            out.write(0)
+            out.write(2)
+            repeat(8) { out.write(0) }
+            writeLittleEndianInt(out, 0)
+            writeLittleEndianInt(out, 1)
+            writeLittleEndianInt(out, 0)
+            out.write(1)
+            out.write(firstPacket.size)
+            out.write(firstPacket)
             out.toByteArray()
         }
     }
