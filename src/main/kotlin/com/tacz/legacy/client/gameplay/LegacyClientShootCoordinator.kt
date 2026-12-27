@@ -179,7 +179,8 @@ internal object LegacyClientShootCoordinator {
         TACZNetworkHandler.sendToServer(ClientMessagePlayerShoot(pitch, yaw, relativeTimestamp))
         // 客户端预测扣弹（仅弹匣内弹，背包供弹不做本地预测）：
         // 本地先扣一发让弹药显示即时递减，服务端随后回传权威状态对齐/回滚。
-        if (!useInventoryAmmo) {
+        // 创造模式 / 无限装填武器不耗弹，跳过本地预测扣弹，避免弹匣数字闪一下再被服务端回滚。
+        if (!useInventoryAmmo && operator.consumesAmmoOrNot()) {
             iGun.reduceCurrentAmmoCount(stack)
         }
         val fireEvent = GunFireEvent(player, iGun.getGunId(stack), Side.CLIENT)
