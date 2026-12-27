@@ -604,7 +604,7 @@ internal object FirstPersonRenderGunEvent {
                     GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
                     GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA),
                     GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
-                    GL11.glGetInteger(0x0B45), GL11.glGetInteger(0x0BC1), GL11.glGetFloat(0x0BC0),
+                    GL11.glGetInteger(GL11.GL_CULL_FACE_MODE), GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC), GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF),
                     GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL), GL11.glGetInteger(GL11.GL_DEPTH_FUNC),
                     Integer.toHexString(GL11.glGetError()),
                 )
@@ -614,6 +614,7 @@ internal object FirstPersonRenderGunEvent {
             // 渲染前显式重置为白，避免上一渲染器遗留的颜色/alpha 把模型染黑或变透明——OptiFine 在 hand pass
             // 前遗留的颜色状态与 vanilla 不同，该遗留值一旦偏暗或 alpha 偏低，第一人称整枪会表现为不可见。
             GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)
+            stageProbe("before-snapshot")
             // 审计 B10：全量快照手持段可能触碰的固定管线 GL 状态，出口按原值恢复。
             // 任何一项泄漏（alpha 测试阈值、活动贴图单元、混合函数、深度掩码、剔除方向、client state、
             // polygon offset、tex2d）在 OptiFine hand pass 下都可能被放大成整枪不显示。
@@ -628,15 +629,16 @@ internal object FirstPersonRenderGunEvent {
             val previousDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
             val previousTex2d = GL11.glIsEnabled(GL11.GL_TEXTURE_2D)
             val previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE)
-            val previousCullFaceMode = GL11.glGetInteger(0x0B45) // GL_CULL_FACE_MODE
-            val previousAlphaFunc = GL11.glGetInteger(0x0BC1)    // GL_ALPHA_TEST_FUNC
-            val previousAlphaRef = GL11.glGetFloat(0x0BC0)       // GL_ALPHA_TEST_REF
+            val previousCullFaceMode = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE)
+            val previousAlphaFunc = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC)
+            val previousAlphaRef = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF)
             val previousPolyOffsetFill = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL)
-            val previousPolyOffsetFactor = GL11.glGetFloat(0x8038) // GL_POLYGON_OFFSET_FACTOR
-            val previousPolyOffsetUnits = GL11.glGetFloat(0x8039)  // GL_POLYGON_OFFSET_UNITS
+            val previousPolyOffsetFactor = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR)
+            val previousPolyOffsetUnits = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS)
             val previousVertexArray = GL11.glIsEnabled(GL11.GL_VERTEX_ARRAY)
             val previousNormalArray = GL11.glIsEnabled(GL11.GL_NORMAL_ARRAY)
             val previousTexCoordArray = GL11.glIsEnabled(GL11.GL_TEXTURE_COORD_ARRAY)
+            stageProbe("after-snapshot")
             GlStateManager.enableLighting()
             GlStateManager.enableRescaleNormal()
             GlStateManager.enableBlend()
