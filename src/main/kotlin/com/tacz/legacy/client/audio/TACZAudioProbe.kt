@@ -259,7 +259,7 @@ internal object TACZAudioProbe {
             ?: return ProbeResult(TACZAudioProbeStatus.EMPTY_FILE, notes = "Empty audio file")
 
         // ID3v2 标签头 / MPEG 帧同步：MP3，非 Ogg 容器。
-        if (head[0] == 73 && head[1] == 68 && head[2] == 51) {
+        if (head[0].toInt() == 73 && head[1].toInt() == 68 && head[2].toInt() == 51) {
             return ProbeResult(TACZAudioProbeStatus.INVALID_MP3, notes = "ID3-tagged MP3 file")
         }
         if (head[0].toInt() == 255 && (head[1].toInt() and 0xE0) == 0xE0) {
@@ -274,18 +274,19 @@ internal object TACZAudioProbe {
                 notes = "Could not read initial OGG packet",
             )
 
-        if (packet.size < 30) {
-            return ProbeResult(
-                status = TACZAudioProbeStatus.INVALID_VORBIS_IDENTIFICATION,
-                notes = "Identification packet is too short (${packet.size} bytes)",
-            )
-        }
-
+        // Opus 头包本身长度不足 30，需先于 Vorbis 长度检查判定，避免被误归为 Vorbis 损坏。
         val opusMagic = packet.copyOfRange(0, 8).toString(StandardCharsets.US_ASCII)
         if (opusMagic == "OpusHead") {
             return ProbeResult(
                 status = TACZAudioProbeStatus.INVALID_OPUS_IN_OGG,
                 notes = "Opus-in-Ogg (engine decodes Vorbis only)",
+            )
+        }
+
+        if (packet.size < 30) {
+            return ProbeResult(
+                status = TACZAudioProbeStatus.INVALID_VORBIS_IDENTIFICATION,
+                notes = "Identification packet is too short (${packet.size} bytes)",
             )
         }
 
