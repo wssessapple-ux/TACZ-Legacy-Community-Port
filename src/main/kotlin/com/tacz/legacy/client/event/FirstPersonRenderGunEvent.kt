@@ -588,7 +588,7 @@ internal object FirstPersonRenderGunEvent {
                     "[FirstPersonHandProbe] lighting={} blend={} alpha={} cull={} depth={} tex2d={} vertexArray={} normalArray={} texCoordArray={} colorMaterial={}",
                     GL11.glIsEnabled(GL11.GL_LIGHTING), GL11.glIsEnabled(GL11.GL_BLEND), GL11.glIsEnabled(GL11.GL_ALPHA_TEST),
                     GL11.glIsEnabled(GL11.GL_CULL_FACE), GL11.glIsEnabled(GL11.GL_DEPTH_TEST), GL11.glIsEnabled(GL11.GL_TEXTURE_2D),
-                    GL11.glIsEnabled(32884), GL11.glIsEnabled(32885), GL11.glIsEnabled(32920), GL11.glIsEnabled(GL11.GL_COLOR_MATERIAL),
+                    GL11.glIsEnabled(GL11.GL_VERTEX_ARRAY), GL11.glIsEnabled(GL11.GL_NORMAL_ARRAY), GL11.glIsEnabled(GL11.GL_TEXTURE_COORD_ARRAY), GL11.glIsEnabled(GL11.GL_COLOR_MATERIAL),
                 )
                 TACZLegacy.logger.info(
                     "[FirstPersonHandProbe] blendSrcRgb={} blendDstRgb={} blendSrcAlpha={} blendDstAlpha={} depthMask={} activeTex={} cullFace={} alphaFunc={} alphaRef={} polyOffset={} depthFunc={} glError=0x{}",
@@ -625,9 +625,9 @@ internal object FirstPersonRenderGunEvent {
             val previousPolyOffsetFill = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL)
             val previousPolyOffsetFactor = GL11.glGetFloat(0x8038) // GL_POLYGON_OFFSET_FACTOR
             val previousPolyOffsetUnits = GL11.glGetFloat(0x8039)  // GL_POLYGON_OFFSET_UNITS
-            val previousVertexArray = GL11.glIsEnabled(32884)  // GL_VERTEX_ARRAY
-            val previousNormalArray = GL11.glIsEnabled(32885)  // GL_NORMAL_ARRAY
-            val previousTexCoordArray = GL11.glIsEnabled(32920) // GL_TEXTURE_COORD_ARRAY
+            val previousVertexArray = GL11.glIsEnabled(GL11.GL_VERTEX_ARRAY)
+            val previousNormalArray = GL11.glIsEnabled(GL11.GL_NORMAL_ARRAY)
+            val previousTexCoordArray = GL11.glIsEnabled(GL11.GL_TEXTURE_COORD_ARRAY)
             GlStateManager.enableLighting()
             GlStateManager.enableRescaleNormal()
             GlStateManager.enableBlend()
@@ -696,9 +696,9 @@ internal object FirstPersonRenderGunEvent {
                 GL11.glCullFace(previousCullFaceMode)
                 if (previousPolyOffsetFill) GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL) else GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL)
                 GlStateManager.doPolygonOffset(previousPolyOffsetFactor, previousPolyOffsetUnits)
-                if (previousVertexArray) GL11.glEnableClientState(32884) else GL11.glDisableClientState(32884)
-                if (previousNormalArray) GL11.glEnableClientState(32885) else GL11.glDisableClientState(32885)
-                if (previousTexCoordArray) GL11.glEnableClientState(32920) else GL11.glDisableClientState(32920)
+                if (previousVertexArray) GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY) else GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY)
+                if (previousNormalArray) GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY) else GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY)
+                if (previousTexCoordArray) GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY) else GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY)
                 GlStateManager.disableRescaleNormal()
                 // 审计 B9/B10：恢复进入时的光照/剔除/深度/混合状态，与入口快照一一配对。
                 if (previousLighting) GlStateManager.enableLighting() else GlStateManager.disableLighting()
