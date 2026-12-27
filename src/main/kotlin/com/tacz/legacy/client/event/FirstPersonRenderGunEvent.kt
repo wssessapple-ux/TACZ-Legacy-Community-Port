@@ -47,6 +47,8 @@ import org.joml.Vector3f
 import org.joml.Vector4f
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
+import org.lwjgl.opengl.GL13
+import org.lwjgl.opengl.GL14
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import kotlin.math.abs
@@ -580,14 +582,52 @@ internal object FirstPersonRenderGunEvent {
                 }
             }
 
+            if (!loggedHandstateProbe && System.getenv("TACZ_PROBE")?.contains("handstate") == true) {
+                loggedHandstateProbe = true
+                TACZLegacy.logger.info(
+                    "[FirstPersonHandProbe] lighting={} blend={} alpha={} cull={} depth={} tex2d={} vertexArray={} normalArray={} texCoordArray={} colorMaterial={}",
+                    GL11.glIsEnabled(GL11.GL_LIGHTING), GL11.glIsEnabled(GL11.GL_BLEND), GL11.glIsEnabled(GL11.GL_ALPHA_TEST),
+                    GL11.glIsEnabled(GL11.GL_CULL_FACE), GL11.glIsEnabled(GL11.GL_DEPTH_TEST), GL11.glIsEnabled(GL11.GL_TEXTURE_2D),
+                    GL11.glIsEnabled(32884), GL11.glIsEnabled(32885), GL11.glIsEnabled(32920), GL11.glIsEnabled(GL11.GL_COLOR_MATERIAL),
+                )
+                TACZLegacy.logger.info(
+                    "[FirstPersonHandProbe] blendSrcRgb={} blendDstRgb={} blendSrcAlpha={} blendDstAlpha={} depthMask={} activeTex={} cullFace={} alphaFunc={} alphaRef={} polyOffset={} depthFunc={} glError=0x{}",
+                    GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
+                    GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA),
+                    GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
+                    GL11.glGetInteger(0x0B45), GL11.glGetInteger(0x0BC1), GL11.glGetFloat(0x0BC0),
+                    GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL), GL11.glGetInteger(GL11.GL_DEPTH_FUNC),
+                    Integer.toHexString(GL11.glGetError()),
+                )
+            }
+
             // 审计 B9：手持模型顶点为 POSITION_TEX_NORMAL，不带 COLOR 通道，顶点颜色取当前 glColor4f。
             // 渲染前显式重置为白，避免上一渲染器遗留的颜色/alpha 把模型染黑或变透明——OptiFine 在 hand pass
             // 前遗留的颜色状态与 vanilla 不同，该遗留值一旦偏暗或 alpha 偏低，第一人称整枪会表现为不可见。
             GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)
-            // 快照渲染前的光照/剔除/深度状态，出口按原值恢复，不把 hand pass 的状态遗留给后续渲染。
+            // 审计 B10：全量快照手持段可能触碰的固定管线 GL 状态，出口按原值恢复。
+            // 任何一项泄漏（alpha 测试阈值、活动贴图单元、混合函数、深度掩码、剔除方向、client state、
+            // polygon offset、tex2d）在 OptiFine hand pass 下都可能被放大成整枪不显示。
             val previousLighting = GL11.glIsEnabled(GL11.GL_LIGHTING)
             val previousCull = GL11.glIsEnabled(GL11.GL_CULL_FACE)
             val previousDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
+            val previousBlend = GL11.glIsEnabled(GL11.GL_BLEND)
+            val previousBlendSrcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB)
+            val previousBlendDstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB)
+            val previousBlendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA)
+            val previousBlendDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA)
+            val previousDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
+            val previousTex2d = GL11.glIsEnabled(GL11.GL_TEXTURE_2D)
+            val previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE)
+            val previousCullFaceMode = GL11.glGetInteger(0x0B45) // GL_CULL_FACE_MODE
+            val previousAlphaFunc = GL11.glGetInteger(0x0BC1)    // GL_ALPHA_TEST_FUNC
+            val previousAlphaRef = GL11.glGetFloat(0x0BC0)       // GL_ALPHA_TEST_REF
+            val previousPolyOffsetFill = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL)
+            val previousPolyOffsetFactor = GL11.glGetFloat(0x8038) // GL_POLYGON_OFFSET_FACTOR
+            val previousPolyOffsetUnits = GL11.glGetFloat(0x8039)  // GL_POLYGON_OFFSET_UNITS
+            val previousVertexArray = GL11.glIsEnabled(32884)  // GL_VERTEX_ARRAY
+            val previousNormalArray = GL11.glIsEnabled(32885)  // GL_NORMAL_ARRAY
+            val previousTexCoordArray = GL11.glIsEnabled(32920) // GL_TEXTURE_COORD_ARRAY
             GlStateManager.enableLighting()
             GlStateManager.enableRescaleNormal()
             GlStateManager.enableBlend()
@@ -624,21 +664,6 @@ internal object FirstPersonRenderGunEvent {
 
                 if (!bloomOnly) {
                     val previousBeamContext = BeamRenderer.pushRenderContext(BeamRenderer.RenderContext.FIRST_PERSON)
-                    if (!loggedHandstateProbe && System.getenv("TACZ_PROBE")?.contains("handstate") == true) {
-                        loggedHandstateProbe = true
-                        TACZLegacy.logger.info(
-                            "[FirstPersonHandProbe] lighting={} blend={} alpha={} cull={} depth={} tex2d={} normalArray={} colorMaterial={} glError=0x{}",
-                            GL11.glIsEnabled(GL11.GL_LIGHTING),
-                            GL11.glIsEnabled(GL11.GL_BLEND),
-                            GL11.glIsEnabled(GL11.GL_ALPHA_TEST),
-                            GL11.glIsEnabled(GL11.GL_CULL_FACE),
-                            GL11.glIsEnabled(GL11.GL_DEPTH_TEST),
-                            GL11.glIsEnabled(GL11.GL_TEXTURE_2D),
-                            GL11.glIsEnabled(32885), // GL_NORMAL_ARRAY
-                            GL11.glIsEnabled(GL11.GL_COLOR_MATERIAL),
-                            Integer.toHexString(GL11.glGetError()),
-                        )
-                    }
                     try {
                         model.render(prepared.stack)
                     } finally {
@@ -664,12 +689,23 @@ internal object FirstPersonRenderGunEvent {
                     ShellRender.isSelf = false
                 }
                 if (previousAlphaTest) GlStateManager.enableAlpha() else GlStateManager.disableAlpha()
-                GlStateManager.disableBlend()
+                GlStateManager.alphaFunc(previousAlphaFunc, previousAlphaRef)
+                GlStateManager.depthMask(previousDepthMask)
+                if (previousTex2d) GlStateManager.enableTexture2D() else GlStateManager.disableTexture2D()
+                GlStateManager.setActiveTexture(previousActiveTexture)
+                GL11.glCullFace(previousCullFaceMode)
+                if (previousPolyOffsetFill) GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL) else GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL)
+                GlStateManager.doPolygonOffset(previousPolyOffsetFactor, previousPolyOffsetUnits)
+                if (previousVertexArray) GL11.glEnableClientState(32884) else GL11.glDisableClientState(32884)
+                if (previousNormalArray) GL11.glEnableClientState(32885) else GL11.glDisableClientState(32885)
+                if (previousTexCoordArray) GL11.glEnableClientState(32920) else GL11.glDisableClientState(32920)
                 GlStateManager.disableRescaleNormal()
-                // 审计 B9：恢复进入时的光照/剔除/深度状态，与入口快照一一配对。
+                // 审计 B9/B10：恢复进入时的光照/剔除/深度/混合状态，与入口快照一一配对。
                 if (previousLighting) GlStateManager.enableLighting() else GlStateManager.disableLighting()
                 if (previousCull) GL11.glEnable(GL11.GL_CULL_FACE) else GL11.glDisable(GL11.GL_CULL_FACE)
                 if (previousDepthTest) GlStateManager.enableDepth() else GlStateManager.disableDepth()
+                GlStateManager.tryBlendFuncSeparate(previousBlendSrcRgb, previousBlendDstRgb, previousBlendSrcAlpha, previousBlendDstAlpha)
+                if (previousBlend) GlStateManager.enableBlend() else GlStateManager.disableBlend()
             }
         } finally {
             com.tacz.legacy.client.model.functional.RenewFlashRenderer.setBasePoseInverse(previousRenewBasePoseInv)
