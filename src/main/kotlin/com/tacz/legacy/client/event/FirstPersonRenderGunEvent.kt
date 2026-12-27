@@ -98,6 +98,7 @@ internal object FirstPersonRenderGunEvent {
     private val muzzleProjectionBuffer: FloatBuffer = BufferUtils.createFloatBuffer(16)
     private val muzzleViewportBuffer: IntBuffer = BufferUtils.createIntBuffer(16)
     private var loggedFirstPersonRender = false
+    private var loggedHandstateProbe = false
     private var cachedMuzzleRenderOffset: Vector3f? = null
     private var cachedCameraPitch: Float? = null
     private var cachedCameraYaw: Float? = null
@@ -579,6 +580,14 @@ internal object FirstPersonRenderGunEvent {
                 }
             }
 
+            // 审计 B9：手持模型顶点为 POSITION_TEX_NORMAL，不带 COLOR 通道，顶点颜色取当前 glColor4f。
+            // 渲染前显式重置为白，避免上一渲染器遗留的颜色/alpha 把模型染黑或变透明——OptiFine 在 hand pass
+            // 前遗留的颜色状态与 vanilla 不同，该遗留值一旦偏暗或 alpha 偏低，第一人称整枪会表现为不可见。
+            GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)
+            // 快照渲染前的光照/剔除/深度状态，出口按原值恢复，不把 hand pass 的状态遗留给后续渲染。
+            val previousLighting = GL11.glIsEnabled(GL11.GL_LIGHTING)
+            val previousCull = GL11.glIsEnabled(GL11.GL_CULL_FACE)
+            val previousDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
             GlStateManager.enableLighting()
             GlStateManager.enableRescaleNormal()
             GlStateManager.enableBlend()
@@ -615,6 +624,21 @@ internal object FirstPersonRenderGunEvent {
 
                 if (!bloomOnly) {
                     val previousBeamContext = BeamRenderer.pushRenderContext(BeamRenderer.RenderContext.FIRST_PERSON)
+                    if (!loggedHandstateProbe && System.getenv("TACZ_PROBE")?.contains("handstate") == true) {
+                        loggedHandstateProbe = true
+                        TACZLegacy.logger.info(
+                            "[FirstPersonHandProbe] lighting={} blend={} alpha={} cull={} depth={} tex2d={} normalArray={} colorMaterial={} glError=0x{}",
+                            GL11.glIsEnabled(GL11.GL_LIGHTING),
+                            GL11.glIsEnabled(GL11.GL_BLEND),
+                            GL11.glIsEnabled(GL11.GL_ALPHA_TEST),
+                            GL11.glIsEnabled(GL11.GL_CULL_FACE),
+                            GL11.glIsEnabled(GL11.GL_DEPTH_TEST),
+                            GL11.glIsEnabled(GL11.GL_TEXTURE_2D),
+                            GL11.glIsEnabled(32885), // GL_NORMAL_ARRAY
+                            GL11.glIsEnabled(GL11.GL_COLOR_MATERIAL),
+                            Integer.toHexString(GL11.glGetError()),
+                        )
+                    }
                     try {
                         model.render(prepared.stack)
                     } finally {
@@ -642,6 +666,10 @@ internal object FirstPersonRenderGunEvent {
                 if (previousAlphaTest) GlStateManager.enableAlpha() else GlStateManager.disableAlpha()
                 GlStateManager.disableBlend()
                 GlStateManager.disableRescaleNormal()
+                // 审计 B9：恢复进入时的光照/剔除/深度状态，与入口快照一一配对。
+                if (previousLighting) GlStateManager.enableLighting() else GlStateManager.disableLighting()
+                if (previousCull) GL11.glEnable(GL11.GL_CULL_FACE) else GL11.glDisable(GL11.GL_CULL_FACE)
+                if (previousDepthTest) GlStateManager.enableDepth() else GlStateManager.disableDepth()
             }
         } finally {
             com.tacz.legacy.client.model.functional.RenewFlashRenderer.setBasePoseInverse(previousRenewBasePoseInv)

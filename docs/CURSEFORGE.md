@@ -41,7 +41,7 @@
 
 ## Known Issues (being addressed)
 
-- **Scope leftovers:** most scopes render correctly on ADS; when hip-firing (not aiming), the lens still has perspective misalignment and the reticle does not follow the scope yet — limited by the 1.12.2 legacy pipeline, pending a renderer rewrite. Actinium may ease some black screens; do **not** run it together with BetterFPS.
+- **Scope leftovers:** most scopes render correctly on ADS; when hip-firing (not aiming), the lens still has perspective misalignment and the reticle does not follow the scope yet — limited by the 1.12.2 legacy pipeline, pending a renderer rewrite. Actinium is a standalone alternative rendering backend (GL3.3 / FFP emulation), **not** an OptiFine compatibility patch; it may ease some black screens. Do **not** run it together with BetterFPS.
 - **Interaction key no response:** the workbench interaction bound to the O key shows no regression in static checks; awaiting in-game profiling or a rebind retest.
 - **Audio encoding to check:** 382 tracks flagged INCOMPATIBLE, pending review to tell Opus/MP3 misjudgment from actual file corruption; Cleanroom / newer-Java silence and a few mismatched sounds are still being followed up.
 - **UGC model/texture chain:** the four UGC items (melee / throwable / consumable / detonator) still await real-machine verification of their gun-pack model/texture resolution; if a startup reports a missing model/texture, more will be added. With no pack data, skeleton items intentionally do not appear in the creative tab.
