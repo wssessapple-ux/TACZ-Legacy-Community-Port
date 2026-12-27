@@ -273,7 +273,31 @@ internal object LegacyGunSmithingRuntime {
         if (ingredientType == "forge:partial_nbt" || ingredientType == "tacz:partial_nbt") {
             return parsePartialNbtIngredient(obj, context)
         }
+        if (obj.has("item")) {
+            return parseRegisteredItemIngredient(obj, context)
+        }
         return CraftingHelper.getIngredient(obj, context)
+    }
+
+    /**
+     * 普通物品材料解析。1.20 枪包材料写 `{"item": {"item": "minecraft:coal"}}`，
+     * 直接走 Forge [CraftingHelper] 在带命名空间的 vanilla 物品名上会解析失败；
+     * 这里按 [ForgeRegistries] 注册表自行解析，兼容 `minecraft:coal` 与不带命名空间两种写法。
+     * 1.16+ 才加入、1.12.2 不存在的物品（netherite/amethyst/copper 等）解析为 [Ingredient.EMPTY]，
+     * 由 [parseRecipe] 的未解析材料降级逻辑禁用整条配方。
+     */
+    private fun parseRegisteredItemIngredient(obj: JsonObject, context: JsonContext): Ingredient {
+        val rawId = JsonUtils.getString(obj, "item", "")
+        if (rawId.isBlank()) return Ingredient.EMPTY
+        val loc = try {
+            if (rawId.contains(':')) ResourceLocation(rawId) else ResourceLocation(context.modId, rawId)
+        } catch (_: IllegalArgumentException) {
+            return Ingredient.EMPTY
+        }
+        val item = ForgeRegistries.ITEMS.getValue(loc) ?: return Ingredient.EMPTY
+        if (item === Items.AIR) return Ingredient.EMPTY
+        val meta = JsonUtils.getInt(obj, "data", 0)
+        return Ingredient.fromStacks(ItemStack(item, 1, meta))
     }
 
     /**

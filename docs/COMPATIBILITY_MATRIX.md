@@ -40,7 +40,7 @@
 
 | 状态 | 枪包 | 作者 | 包版本 | 来源 | 内容类型 | 已知问题 / 备注 | 模组版本 | 验证日期 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | EMX-Arms Gunpack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-emx-arms-gunpack) | 科幻电磁枪械 | 历史复测：换弹无声（#518）、付丧神类瞄具镜片（#514）；重点看模型缺面/错位、音效路由 | — | — |
+| 🟡 | EMX-Arms Gunpack | — | 1.1.5（`[Tacz1.1.5+]EMX-Arms GunsPack ver1.1.5.zip.zip`） | [CF](https://www.curseforge.com/minecraft/customization/tacz-emx-arms-gunpack) | 科幻电磁枪械 | 真机实测（wssessapple-ux，2026-12-27，模组 0.9.1-Beta）：禁用 OptiFine 后模型 / 贴图 / 动画正常。**已知缺口**：① 装 OptiFine HD U G5 时第一人称整枪隐形（见[已知限制](#已知限制)）；② 部分材料引用 1.12.2 不存在物品（netherite/amethyst/copper 等），对应枪 / 配件 / 弹药配方被禁用；③ 部分动作音效缺失（包内文件缺 + OpenAL 编码不兼容 + 脚本音效 namespace 丢失）；④ 耗弹是否正常待复测确认。历史复测：付丧神类瞄具镜片（#514）。 | 0.9.1-Beta | 2026-12-27 |
 | ⚪ | [TACZ] Perseus Gun Pack | aaanjuinami | — | [CF](https://www.curseforge.com/minecraft/mc-addons/tacz-perseus-gun-pack) | 游戏改编枪械 | 多枪型模型/贴图/配件挂载；创造栏侧栏包名是否解析（#516） | — | — |
 | ⚪ | Suffuse GunSmoke | — | — | [CF](https://www.curseforge.com/minecraft/customization/suffuse-gunsmoke) | 现实经典枪械 | 基础步枪/手枪全链路；卡壳/换弹脚本是否生效 | — | — |
 | ⚪ | The Division Gunpack | — | — | [CF](https://www.curseforge.com/minecraft/customization/tacz-the-division-gunpack) | 现代战术枪械 | 配件槽位/变体/适配器；瞄具倍率切换 | — | — |
@@ -92,7 +92,9 @@
 
 ## 已知限制
 
+- **OptiFine 环境冲突（待兼容修复）**：在 OptiFine HD U G5 下，第一人称枪械模型可能**整枪不显示**（模型 / 贴图 / 动画均已加载、渲染链路也已执行，属固定管线 GL 状态冲突）。临时规避为禁用 OptiFine；兼容修复已列入排期，优先级排在配方材料映射、音频修复之后。
 - 上游 1.20+ 格式中本端尚未消费的字段、模型 / 动画体系，见 [枪包制作者指南 §9 已知限制与未消费字段](./GUNPACK_AUTHORING.md#9-已知限制与未消费字段)。
+- 1.12.2 不存在的物品（1.16+ netherite/amethyst、1.17+ copper 等）无法作为配方材料；引用这类物品的枪 / 配件 / 弹药配方会被整条禁用，需枪包作者改用 1.12.2 可用材料。
 - 本矩阵只记录**加载与运行兼容**，不评价枪包内容本身的平衡性、美术质量或玩法设计。
 
 ## 反馈与补充
