@@ -144,6 +144,15 @@ internal object FirstPersonRenderGunEvent {
     @JvmStatic
     fun getPreparedAimingProgress(): Float? = preparedRenderContext?.aimingProgress
 
+    /** 分段 GL 错误探针：受 handstate 环境变量控制，首次持枪后逐段读 glGetError，定位 1280 落在哪个阶段。 */
+    private fun stageProbe(tag: String) {
+        if (!loggedHandstateProbe) return
+        val err = GL11.glGetError()
+        if (err != 0) {
+            TACZLegacy.logger.info("[HandStageProbe] {} err=0x{}", tag, Integer.toHexString(err))
+        }
+    }
+
     @JvmStatic
     fun getLastPreparedAimingProgress(): Float = lastPreparedAimingProgress
     // Shoot recoil/sway state
@@ -645,6 +654,7 @@ internal object FirstPersonRenderGunEvent {
             } else {
                 GlStateManager.enableAlpha()
             }
+            stageProbe("after-setup")
 
             // RENEW 开火后 50ms 窗口内提亮 lightmap，finally 中恢复。
             val muzzleLightSaved = if (!bloomOnly) {
@@ -681,6 +691,7 @@ internal object FirstPersonRenderGunEvent {
                 } else {
                     model.renderBloom(prepared.stack)
                 }
+                stageProbe("after-render")
             } finally {
                 com.tacz.legacy.client.particle.LegacyMuzzleParticles.endFirstPersonMuzzleLight(muzzleLightSaved)
                 model.renderHand = renderHand
@@ -699,6 +710,7 @@ internal object FirstPersonRenderGunEvent {
                 if (previousVertexArray) GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY) else GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY)
                 if (previousNormalArray) GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY) else GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY)
                 if (previousTexCoordArray) GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY) else GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY)
+                stageProbe("restore-client")
                 GlStateManager.disableRescaleNormal()
                 // 审计 B9/B10：恢复进入时的光照/剔除/深度/混合状态，与入口快照一一配对。
                 if (previousLighting) GlStateManager.enableLighting() else GlStateManager.disableLighting()
@@ -706,6 +718,7 @@ internal object FirstPersonRenderGunEvent {
                 if (previousDepthTest) GlStateManager.enableDepth() else GlStateManager.disableDepth()
                 GlStateManager.tryBlendFuncSeparate(previousBlendSrcRgb, previousBlendDstRgb, previousBlendSrcAlpha, previousBlendDstAlpha)
                 if (previousBlend) GlStateManager.enableBlend() else GlStateManager.disableBlend()
+                stageProbe("restore-end")
             }
         } finally {
             com.tacz.legacy.client.model.functional.RenewFlashRenderer.setBasePoseInverse(previousRenewBasePoseInv)
