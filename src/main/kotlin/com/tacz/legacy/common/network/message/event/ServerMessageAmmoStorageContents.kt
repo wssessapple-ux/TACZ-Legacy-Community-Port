@@ -67,6 +67,7 @@ public class ServerMessageAmmoStorageContents(
             message: ServerMessageAmmoStorageContents,
             ctx: MessageContext,
         ): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             Minecraft.getMinecraft().addScheduledTask {
                 updateContents(message)
             }

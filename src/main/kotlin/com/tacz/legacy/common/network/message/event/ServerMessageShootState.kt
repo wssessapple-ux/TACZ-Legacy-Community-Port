@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 服务端回传一次射击请求的处理结果与最新枪械状态。
@@ -69,6 +70,7 @@ public class ServerMessageShootState() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageShootState, IMessage?> {
         override fun onMessage(message: ServerMessageShootState, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 val max = ShootResult.values().lastIndex
