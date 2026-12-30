@@ -628,8 +628,9 @@ addButton(TexturedButton(BUTTON_RESULT_NEXT, guiLeft + 143, guiTop + 171, 96, 6,
                 return
             }
         resultButtons.firstOrNull { it.isMouseOver(mouseX, mouseY) }?.let { button ->
+            val player = mc.player ?: return
             val tooltipFlag = if (mc.gameSettings.advancedItemTooltips) ITooltipFlag.TooltipFlags.ADVANCED else ITooltipFlag.TooltipFlags.NORMAL
-            val tooltipLines = button.recipe.result.getTooltip(mc.player, tooltipFlag)
+            val tooltipLines = button.recipe.result.getTooltip(player, tooltipFlag)
             TACZAsciiFontHelper.runWithTemporaryUnicodeFlagDisabled(fontRenderer, tooltipLines, Runnable { renderToolTip(button.recipe.result, mouseX, mouseY) })
             return
         }
