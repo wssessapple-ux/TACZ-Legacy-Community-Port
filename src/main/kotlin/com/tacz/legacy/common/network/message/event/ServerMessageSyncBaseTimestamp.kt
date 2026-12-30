@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 服务端要求客户端重新同步 baseTimestamp。
@@ -23,6 +24,7 @@ public class ServerMessageSyncBaseTimestamp : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageSyncBaseTimestamp, IMessage?> {
         override fun onMessage(message: ServerMessageSyncBaseTimestamp, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             // 在网络线程上捕获当前时间，然后在主线程上更新
             val receiveTimestamp = System.currentTimeMillis()
             val mc = Minecraft.getMinecraft()
