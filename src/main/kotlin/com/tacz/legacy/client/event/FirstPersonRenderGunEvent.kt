@@ -613,6 +613,12 @@ internal object FirstPersonRenderGunEvent {
             // 审计 B9：手持模型顶点为 POSITION_TEX_NORMAL，不带 COLOR 通道，顶点颜色取当前 glColor4f。
             // 渲染前显式重置为白，避免上一渲染器遗留的颜色/alpha 把模型染黑或变透明——OptiFine 在 hand pass
             // 前遗留的颜色状态与 vanilla 不同，该遗留值一旦偏暗或 alpha 偏低，第一人称整枪会表现为不可见。
+            val previousColorBuf = BufferUtils.createFloatBuffer(4)
+            GL11.glGetFloat(GL11.GL_CURRENT_COLOR, previousColorBuf)
+            val previousColorR = previousColorBuf.get(0)
+            val previousColorG = previousColorBuf.get(1)
+            val previousColorB = previousColorBuf.get(2)
+            val previousColorA = previousColorBuf.get(3)
             GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)
             stageProbe("before-snapshot")
             // 审计 B10：全量快照手持段可能触碰的固定管线 GL 状态，出口按原值恢复。
@@ -638,6 +644,8 @@ internal object FirstPersonRenderGunEvent {
             val previousVertexArray = GL11.glIsEnabled(GL11.GL_VERTEX_ARRAY)
             val previousNormalArray = GL11.glIsEnabled(GL11.GL_NORMAL_ARRAY)
             val previousTexCoordArray = GL11.glIsEnabled(GL11.GL_TEXTURE_COORD_ARRAY)
+            val previousRescaleNormal = GL11.glIsEnabled(GL11.GL_RESCALE_NORMAL)
+            val previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC)
             stageProbe("after-snapshot")
             GlStateManager.enableLighting()
             GlStateManager.enableRescaleNormal()
@@ -713,7 +721,9 @@ internal object FirstPersonRenderGunEvent {
                 if (previousNormalArray) GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY) else GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY)
                 if (previousTexCoordArray) GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY) else GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY)
                 stageProbe("restore-client")
-                GlStateManager.disableRescaleNormal()
+                if (previousRescaleNormal) GlStateManager.enableRescaleNormal() else GlStateManager.disableRescaleNormal()
+                GL11.glDepthFunc(previousDepthFunc)
+                GlStateManager.color(previousColorR, previousColorG, previousColorB, previousColorA)
                 // 审计 B9/B10：恢复进入时的光照/剔除/深度/混合状态，与入口快照一一配对。
                 if (previousLighting) GlStateManager.enableLighting() else GlStateManager.disableLighting()
                 if (previousCull) GL11.glEnable(GL11.GL_CULL_FACE) else GL11.glDisable(GL11.GL_CULL_FACE)
