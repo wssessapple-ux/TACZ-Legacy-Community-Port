@@ -39,6 +39,8 @@ val mod_id: String by project
 val mod_name: String by project
 @Suppress("PropertyName")
 val archives_base_name: String by project
+@Suppress("PropertyName")
+val mc_version: String by project
 
 @Suppress("PropertyName")
 val forgelin_continuous_version: String by project
@@ -98,7 +100,7 @@ configurations.named("implementation") {
 }
 
 minecraft {
-    mcVersion.set("1.12.2")
+    mcVersion.set(mc_version)
 
     // MCP Mappings
     mcpMappingChannel.set("stable")
@@ -229,13 +231,13 @@ if (use_access_transformer.toBoolean()) {
 tasks.withType<ProcessResources> {
     // This will ensure that this task is redone when the versions change
     inputs.property("version", mod_version)
-    inputs.property("mcversion", minecraft.mcVersion)
+    inputs.property("mcversion", mc_version)
 
     // Replace various properties in mcmod.info and pack.mcmeta if applicable
     filesMatching(arrayListOf("mcmod.info", "pack.mcmeta")) {
         expand(
             "version" to mod_version,
-            "mcversion" to minecraft.mcVersion
+            "mcversion" to mc_version
         )
     }
 
