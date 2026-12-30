@@ -72,6 +72,7 @@ public class ServerMessageGunHurt() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageGunHurt, IMessage?> {
         override fun onMessage(message: ServerMessageGunHurt, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             Minecraft.getMinecraft().addScheduledTask {
                 val world = Minecraft.getMinecraft().world ?: return@addScheduledTask
                 val bullet = world.getEntityByID(message.bulletId)

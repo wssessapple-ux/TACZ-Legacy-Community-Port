@@ -10,6 +10,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 同步某个实体的通用附加数据（NBT）。
@@ -43,6 +44,7 @@ public class ServerMessageUpdateEntityData() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageUpdateEntityData, IMessage?> {
         override fun onMessage(message: ServerMessageUpdateEntityData, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 // 实体状态只能在客户端主线程读写；实体不存在或已换成非生物都安全返回。
