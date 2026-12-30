@@ -7,6 +7,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 广播 UGC 消耗品使用事件，供其他客户端回放饮用/进食动作与音效。
@@ -35,6 +36,7 @@ public class ServerMessageConsumableUse() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageConsumableUse, IMessage?> {
         override fun onMessage(message: ServerMessageConsumableUse, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 val world = mc.world ?: return@addScheduledTask

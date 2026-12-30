@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 通知客户端进入/退出某架 FPV 无人机视角。
@@ -31,6 +32,7 @@ public class ServerMessageFpvControlState() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageFpvControlState, IMessage?> {
         override fun onMessage(message: ServerMessageFpvControlState, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 if (message.controlled) {

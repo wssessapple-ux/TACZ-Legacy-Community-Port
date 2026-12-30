@@ -37,6 +37,7 @@ public class ServerMessageGunFinishReload() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageGunFinishReload, IMessage?> {
         override fun onMessage(message: ServerMessageGunFinishReload, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 val world = mc.world ?: return@addScheduledTask
