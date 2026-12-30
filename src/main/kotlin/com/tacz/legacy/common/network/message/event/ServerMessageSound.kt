@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 让客户端播放枪械音效。
@@ -83,6 +84,7 @@ public class ServerMessageSound() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageSound, IMessage?> {
         override fun onMessage(message: ServerMessageSound, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 val world = mc.world ?: return@addScheduledTask
