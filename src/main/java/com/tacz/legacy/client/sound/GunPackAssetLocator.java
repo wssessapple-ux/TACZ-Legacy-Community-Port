@@ -72,22 +72,31 @@ public final class GunPackAssetLocator {
                 continue;
             }
             ZipFile zipFile = new ZipFile(packFile);
-            ZipEntry entry = zipFile.getEntry(assetPath);
-            if (entry == null) {
-                zipFile.close();
-                continue;
-            }
-            InputStream delegate = zipFile.getInputStream(entry);
-            return new FilterInputStream(delegate) {
-                @Override
-                public void close() throws IOException {
-                    try {
-                        super.close();
-                    } finally {
-                        zipFile.close();
-                    }
+            boolean streamOwned = false;
+            try {
+                ZipEntry entry = zipFile.getEntry(assetPath);
+                if (entry == null) {
+                    zipFile.close();
+                    continue;
                 }
-            };
+                InputStream delegate = zipFile.getInputStream(entry);
+                streamOwned = true;
+                return new FilterInputStream(delegate) {
+                    @Override
+                    public void close() throws IOException {
+                        try {
+                            super.close();
+                        } finally {
+                            zipFile.close();
+                        }
+                    }
+                };
+            } catch (IOException e) {
+                if (!streamOwned) {
+                    zipFile.close();
+                }
+                throw e;
+            }
         }
         return null;
     }
