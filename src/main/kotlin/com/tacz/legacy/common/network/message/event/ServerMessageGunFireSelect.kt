@@ -9,6 +9,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 广播射击模式切换事件给其他客户端。
@@ -43,6 +44,7 @@ public class ServerMessageGunFireSelect() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageGunFireSelect, IMessage?> {
         override fun onMessage(message: ServerMessageGunFireSelect, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 // 客户端更新其他实体的射击模式 HUD / 动画
