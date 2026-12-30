@@ -37,6 +37,7 @@ public class ServerMessageMelee() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageMelee, IMessage?> {
         override fun onMessage(message: ServerMessageMelee, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 val world = mc.world ?: return@addScheduledTask

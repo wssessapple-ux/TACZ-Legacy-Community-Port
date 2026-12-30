@@ -10,6 +10,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C：网络协议版本协商。1.12.2 SimpleNetworkWrapper 无内建通道协商，用登录期双向校验等价：
@@ -29,6 +30,7 @@ public class ServerMessageProtocolVersion() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageProtocolVersion, IMessage?> {
         public override fun onMessage(message: ServerMessageProtocolVersion, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             // 纯字符串比较，不能调度到客户端主线程再 closeChannel（会与 netty 队列锁 AB 死锁）。
             val expected = TACZNetworkHandler.PROTOCOL_VERSION
             if (message.version != expected) {
