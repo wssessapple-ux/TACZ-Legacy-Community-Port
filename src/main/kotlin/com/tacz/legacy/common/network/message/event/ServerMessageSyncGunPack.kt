@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 
@@ -65,6 +66,7 @@ public class ServerMessageSyncGunPack() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageSyncGunPack, IMessage?> {
         public override fun onMessage(message: ServerMessageSyncGunPack, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             Minecraft.getMinecraft().addScheduledTask {
                 val networkManager = ctx.clientHandler?.networkManager
                 doSync(message, networkManager)
