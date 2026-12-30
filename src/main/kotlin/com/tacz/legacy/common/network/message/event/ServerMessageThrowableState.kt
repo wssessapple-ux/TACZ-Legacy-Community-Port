@@ -7,6 +7,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 广播 UGC 投掷物使用状态，供其他客户端回放捏雷/抛出动作。
@@ -40,6 +41,7 @@ public class ServerMessageThrowableState() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageThrowableState, IMessage?> {
         override fun onMessage(message: ServerMessageThrowableState, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 val world = mc.world ?: return@addScheduledTask

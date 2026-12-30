@@ -41,6 +41,7 @@ public class ServerMessageGunDraw() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageGunDraw, IMessage?> {
         override fun onMessage(message: ServerMessageGunDraw, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 val world = mc.world ?: return@addScheduledTask

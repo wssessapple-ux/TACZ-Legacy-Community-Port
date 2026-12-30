@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * 服务端 → 客户端：改装界面该重算了（**载荷不含数据**，客户端用本地快照重算）。
@@ -29,6 +30,7 @@ public class ServerMessageRefreshRefitScreen() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageRefreshRefitScreen, IMessage?> {
         override fun onMessage(message: ServerMessageRefreshRefitScreen, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             val mc = Minecraft.getMinecraft()
             mc.addScheduledTask {
                 (mc.currentScreen as? GunRefitScreen)?.refreshFromServer()

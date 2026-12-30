@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext
+import net.minecraftforge.fml.relauncher.Side
 
 /**
  * S2C: 服务端权威配置快照（1.12 Forge 不自动同步 config）。
@@ -47,6 +48,7 @@ public class ServerMessageSyncConfig() : IMessage {
 
     public class Handler : IMessageHandler<ServerMessageSyncConfig, IMessage?> {
         override fun onMessage(message: ServerMessageSyncConfig, ctx: MessageContext): IMessage? {
+            if (ctx.side != Side.CLIENT) return null
             if (message.formatVersion != FORMAT_VERSION) {
                 TACZLegacy.logger.warn(
                     "Ignored gun config sync with format version {} (expected {})",
