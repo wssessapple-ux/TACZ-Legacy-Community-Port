@@ -47,6 +47,7 @@ import org.joml.Vector3f
 import org.joml.Vector4f
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
+import org.lwjgl.opengl.GL12
 import org.lwjgl.opengl.GL13
 import org.lwjgl.opengl.GL14
 import java.nio.FloatBuffer
@@ -644,7 +645,7 @@ internal object FirstPersonRenderGunEvent {
             val previousVertexArray = GL11.glIsEnabled(GL11.GL_VERTEX_ARRAY)
             val previousNormalArray = GL11.glIsEnabled(GL11.GL_NORMAL_ARRAY)
             val previousTexCoordArray = GL11.glIsEnabled(GL11.GL_TEXTURE_COORD_ARRAY)
-            val previousRescaleNormal = GL11.glIsEnabled(GL11.GL_RESCALE_NORMAL)
+            val previousRescaleNormal = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL)
             val previousDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC)
             stageProbe("after-snapshot")
             GlStateManager.enableLighting()
