@@ -1,14 +1,12 @@
 # 路线图（Roadmap）
 
 > 本文件是对外的版本节奏与方向说明。下列节点是**规划目标**，不承诺固定发布日期；能否进入下一阶段，以真机实测结果与稳定性为准。CI 只负责编译与单元测试守门，关键改动仍需进游戏验证。
->
-> 当前临时安排见 [停更公告 #40](https://github.com/wssessapple-ux/TACZ-Legacy-Community-Port/issues/40)。
 
 ## 当前状态
 
 - **最新发布**：0.9.1-Beta（见 [Releases](https://github.com/wssessapple-ux/TACZ-Legacy-Community-Port/releases)）。
 - **开发线**：0.9.2 · 第三方枪包兼容增强。
-- **临时安排**：因维护者学业与开发设备故障、换机迁移环境中，近期暂停新版本发布与代码更新，恢复时间待定。仓库、Issue、Discussions 与枪包兼容反馈通道保留——**停更不等于项目停摆**。
+- **维护状态**：已恢复维护，0.9.2 开发中；仓库、Issue、Discussions 与枪包兼容反馈通道保持开放。
 
 ## 版本节点
 
