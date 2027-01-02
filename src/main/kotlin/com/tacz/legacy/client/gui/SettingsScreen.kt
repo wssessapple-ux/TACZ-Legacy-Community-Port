@@ -127,7 +127,7 @@ internal class SettingsScreen : GuiScreen() {
         val mouseX = Mouse.getEventX() * width / mc.displayWidth
         val mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1
         // 仅在右侧条目区滚动；左侧分组区不参与列表滚动。
-        if (mouseX < left + 88 || mouseX > left + panelW - 8 || mouseY < top + 24 || mouseY > top + panelH - 8) return
+        if (mouseX < left + 8 + sideW || mouseX > left + panelW - 8 || mouseY < top + 24 || mouseY > top + panelH - 8) return
 
         val maxOffset = (allEntries().size - visibleRows).coerceAtLeast(0)
         val delta = if (wheel > 0) -1 else 1
@@ -162,7 +162,7 @@ internal class SettingsScreen : GuiScreen() {
     private fun stepFloat(entry: ConfigEntry<*>, dir: Int) {
         val min = entry.min as Double? ?: 0.0
         val max = entry.max as Double? ?: Double.MAX_VALUE
-        val step = 0.1
+        val step = entry.step ?: 0.1
         val next = (entry.getRaw() as Double + dir * step).coerceIn(min, max)
         entry.setRaw(next)
         LegacyConfigManager.writeClientEntry(entry.cfgGroup, entry.key, next)
@@ -230,7 +230,10 @@ internal class SettingsScreen : GuiScreen() {
                 }
             }
             ConfigControl.INT, ConfigControl.FLOAT -> {
-                fontRenderer.drawString(controlText(entry), contentRight - 64, y + 6, 0xFFFFFF)
+                val text = controlText(entry)
+                // 右对齐到 +/- 按钮左侧，避免长数值压到按钮。
+                val tx = contentRight - 44 - fontRenderer.getStringWidth(text)
+                fontRenderer.drawString(text, tx, y + 6, 0xFFFFFF)
             }
         }
     }
@@ -238,7 +241,11 @@ internal class SettingsScreen : GuiScreen() {
     private fun controlText(entry: ConfigEntry<*>): String = when (entry.control) {
         ConfigControl.BOOL -> if (entry.getRaw() as Boolean)
             I18n.format("gui.tacz.settings.on") else I18n.format("gui.tacz.settings.off")
-        ConfigControl.DROPDOWN -> entry.getRaw() as String
+        ConfigControl.DROPDOWN -> {
+            val value = entry.getRaw() as String
+            val optionKey = "${entry.translationKey}.option.$value"
+            if (I18n.hasKey(optionKey)) I18n.format(optionKey) else value
+        }
         ConfigControl.INT -> (entry.getRaw() as Int).toString()
         ConfigControl.FLOAT -> formatDouble(entry.getRaw() as Double)
     }

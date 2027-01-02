@@ -130,6 +130,10 @@ config.tacz.client.render.scope_thermal_enable=瞄具热源遮罩
 config.tacz.client.render.scope_thermal_enable.desc=启用瞄具热源热成像遮罩
 config.tacz.client.render.scope_render_mode=瞄具渲染模式
 config.tacz.client.render.scope_render_mode.desc=镜片渲染模式：自动 / 全分辨率 / 兼容 / 关闭
+config.tacz.client.render.scope_render_mode.option.auto=自动
+config.tacz.client.render.scope_render_mode.option.full=全分辨率
+config.tacz.client.render.scope_render_mode.option.compat=兼容
+config.tacz.client.render.scope_render_mode.option.off=关闭
 
 gui.tacz.settings.title=TACZ 模组设置
 gui.tacz.settings.on=开

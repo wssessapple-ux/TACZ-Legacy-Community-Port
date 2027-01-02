@@ -130,6 +130,10 @@ config.tacz.client.render.scope_thermal_enable=Scope Thermal Mask
 config.tacz.client.render.scope_thermal_enable.desc=Enable the scope heat-source thermal mask
 config.tacz.client.render.scope_render_mode=Scope Render Mode
 config.tacz.client.render.scope_render_mode.desc=Lens render mode: auto / full / compat / off
+config.tacz.client.render.scope_render_mode.option.auto=Auto
+config.tacz.client.render.scope_render_mode.option.full=Full
+config.tacz.client.render.scope_render_mode.option.compat=Compat
+config.tacz.client.render.scope_render_mode.option.off=Off
 
 gui.tacz.settings.title=TACZ Mod Settings
 gui.tacz.settings.on=On

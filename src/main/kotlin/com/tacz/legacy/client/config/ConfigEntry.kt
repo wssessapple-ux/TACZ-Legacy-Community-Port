@@ -19,6 +19,8 @@ internal class ConfigEntry<T>(
     val min: T? = null,
     val max: T? = null,
     val options: List<String> = emptyList(),
+    /** 小数条目步进；null 时由设置屏回退到默认 0.1。 */
+    val step: Double? = null,
     private val getter: () -> T,
     private val setter: (T) -> Unit,
 ) {

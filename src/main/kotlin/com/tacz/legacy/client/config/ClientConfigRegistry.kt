@@ -32,7 +32,7 @@ internal object ClientConfigRegistry {
         dropdown(ConfigCategory.RENDER, "render", "CrosshairType", "config.tacz.client.render.crosshair_type",
             CrosshairType.values().map { it.name }, { client.crosshairType }, { client.crosshairType = it }),
         double(ConfigCategory.RENDER, "render", "HitMarketStartPosition", "config.tacz.client.render.hit_market_start_position",
-            -1024.0, 1024.0, { client.hitMarkerStartPosition }, { client.hitMarkerStartPosition = it }),
+            -1024.0, 1024.0, 1.0, { client.hitMarkerStartPosition }, { client.hitMarkerStartPosition = it }),
         bool(ConfigCategory.RENDER, "render", "HeadShotDebugHitbox", "config.tacz.client.render.head_shot_debug_hitbox",
             { client.headShotDebugHitbox }, { client.headShotDebugHitbox = it }),
         bool(ConfigCategory.RENDER, "render", "GunHUDEnable", "config.tacz.client.render.gun_hud_enable",
@@ -40,7 +40,7 @@ internal object ClientConfigRegistry {
         bool(ConfigCategory.RENDER, "render", "KillAmountEnable", "config.tacz.client.render.kill_amount_enable",
             { client.killAmountEnable }, { client.killAmountEnable = it }),
         double(ConfigCategory.RENDER, "render", "KillAmountDurationSecond", "config.tacz.client.render.kill_amount_duration_second",
-            0.0, 600.0, { client.killAmountDurationSecond }, { client.killAmountDurationSecond = it }),
+            0.0, 600.0, 1.0, { client.killAmountDurationSecond }, { client.killAmountDurationSecond = it }),
         int(ConfigCategory.RENDER, "render", "TargetRenderDistance", "config.tacz.client.render.target_render_distance",
             0, Int.MAX_VALUE, { client.targetRenderDistance }, { client.targetRenderDistance = it }),
         bool(ConfigCategory.RENDER, "render", "FirstPersonBulletTracerEnable", "config.tacz.client.render.first_person_bullet_tracer_enable",
@@ -58,7 +58,7 @@ internal object ClientConfigRegistry {
         bool(ConfigCategory.RENDER, "render", "EnableBlockEntityTranslucent", "config.tacz.client.render.enable_translucent",
             { client.blockEntityTranslucent }, { client.blockEntityTranslucent = it }),
         double(ConfigCategory.RENDER, "render", "GunHurtBobMultiplier", "config.tacz.client.render.gun_hurt_bob_multiplier",
-            0.0, 1.0, { client.gunHurtBobMultiplier.toDouble() }, { client.gunHurtBobMultiplier = it.toFloat() }),
+            0.0, 1.0, 0.1, { client.gunHurtBobMultiplier.toDouble() }, { client.gunHurtBobMultiplier = it.toFloat() }),
         bool(ConfigCategory.RENDER, "render", "EnableCameraRecoil", "config.tacz.client.render.enable_camera_recoil",
             { client.enableCameraRecoil }, { client.enableCameraRecoil = it }),
         bool(ConfigCategory.RENDER, "render", "VboDebugOverlayEnable", "config.tacz.client.render.vbo_debug_overlay",
@@ -76,7 +76,7 @@ internal object ClientConfigRegistry {
         bool(ConfigCategory.HUD_FEED, "render", "KillFeedEnable", "config.tacz.client.render.kill_feed_enable",
             { client.killFeedEnable }, { client.killFeedEnable = it }),
         double(ConfigCategory.HUD_FEED, "render", "KillFeedDurationSecond", "config.tacz.client.render.kill_feed_duration_second",
-            0.0, 600.0, { client.killFeedDurationSecond }, { client.killFeedDurationSecond = it }),
+            0.0, 600.0, 1.0, { client.killFeedDurationSecond }, { client.killFeedDurationSecond = it }),
         int(ConfigCategory.HUD_FEED, "render", "KillFeedMaxEntries", "config.tacz.client.render.kill_feed_max_entries",
             1, 32, { client.killFeedMaxEntries }, { client.killFeedMaxEntries = it }),
         bool(ConfigCategory.HUD_FEED, "render", "KillFeedPvpKill", "config.tacz.client.render.kill_feed_pvp_kill",
@@ -94,7 +94,7 @@ internal object ClientConfigRegistry {
         int(ConfigCategory.PARTICLE, "render", "BulletHoleParticleLife", "config.tacz.client.render.bullet_hole_particle_life",
             0, Int.MAX_VALUE, { client.bulletHoleParticleLife }, { client.bulletHoleParticleLife = it }),
         double(ConfigCategory.PARTICLE, "render", "BulletHoleParticleFadeThreshold", "config.tacz.client.render.bullet_hole_particle_fade_threshold",
-            0.0, 1.0, { client.bulletHoleParticleFadeThreshold }, { client.bulletHoleParticleFadeThreshold = it }),
+            0.0, 1.0, 0.1, { client.bulletHoleParticleFadeThreshold }, { client.bulletHoleParticleFadeThreshold = it }),
         bool(ConfigCategory.PARTICLE, "render", "RenderMuzzleSmoke", "config.tacz.client.render.render_muzzle_smoke",
             { client.renderMuzzleSmoke }, { client.renderMuzzleSmoke = it }),
         bool(ConfigCategory.PARTICLE, "render", "HitParticleEnable", "config.tacz.client.render.hit_particle_enable",
@@ -114,13 +114,13 @@ internal object ClientConfigRegistry {
         bool(ConfigCategory.SCOPE, "render", "EnableOcularInflate", "config.tacz.client.render.enable_ocular_inflate",
             { client.enableOcularInflate }, { client.enableOcularInflate = it }),
         double(ConfigCategory.SCOPE, "render", "OcularInflate", "config.tacz.client.render.ocular_inflate",
-            0.0, Double.MAX_VALUE, { client.ocularInflate }, { client.ocularInflate = it }),
+            0.0, Double.MAX_VALUE, 0.0005, { client.ocularInflate }, { client.ocularInflate = it }),
 
         // ---- 缩放 ----
         double(ConfigCategory.ZOOM, "Zoom", "ScreenDistanceCoefficient", "config.tacz.client.zoom.screen_distance_coefficient",
-            0.0, 3.0, { client.screenDistanceCoefficient }, { client.screenDistanceCoefficient = it }),
+            0.0, 3.0, 0.05, { client.screenDistanceCoefficient }, { client.screenDistanceCoefficient = it }),
         double(ConfigCategory.ZOOM, "Zoom", "ZoomSensitivityBaseMultiplier", "config.tacz.client.zoom.zoom_sensitivity_base_multiplier",
-            0.0, 2.0, { client.zoomSensitivityBaseMultiplier }, { client.zoomSensitivityBaseMultiplier = it }),
+            0.0, 2.0, 0.05, { client.zoomSensitivityBaseMultiplier }, { client.zoomSensitivityBaseMultiplier = it }),
     )
 
     fun byCategory(category: ConfigCategory): List<ConfigEntry<*>> =
@@ -153,9 +153,10 @@ internal object ClientConfigRegistry {
         translationKey: String,
         min: Double,
         max: Double,
+        step: Double? = null,
         getter: () -> Double,
         setter: (Double) -> Unit,
-    ) = ConfigEntry(category, cfgGroup, key, ConfigControl.FLOAT, translationKey, min, max, getter = getter, setter = setter)
+    ) = ConfigEntry(category, cfgGroup, key, ConfigControl.FLOAT, translationKey, min, max, step = step, getter = getter, setter = setter)
 
     private fun dropdown(
         category: ConfigCategory,
