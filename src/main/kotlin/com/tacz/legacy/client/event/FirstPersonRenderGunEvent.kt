@@ -99,6 +99,8 @@ internal object FirstPersonRenderGunEvent {
     private val positioningMatrixBuffer: FloatBuffer = BufferUtils.createFloatBuffer(16)
     private val muzzleMatrixBuffer: FloatBuffer = BufferUtils.createFloatBuffer(16)
     private val muzzleProjectionBuffer: FloatBuffer = BufferUtils.createFloatBuffer(16)
+    // LWJGL 2.9.4 的 glGetFloat(int, FloatBuffer) 重载固定按 16 元素校验，查 GL_CURRENT_COLOR 也必须传 16 容量。
+    private val currentColorBuffer: FloatBuffer = BufferUtils.createFloatBuffer(16)
     private val muzzleViewportBuffer: IntBuffer = BufferUtils.createIntBuffer(16)
     private var loggedFirstPersonRender = false
     private var loggedHandstateProbe = false
@@ -614,12 +616,12 @@ internal object FirstPersonRenderGunEvent {
             // 审计 B9：手持模型顶点为 POSITION_TEX_NORMAL，不带 COLOR 通道，顶点颜色取当前 glColor4f。
             // 渲染前显式重置为白，避免上一渲染器遗留的颜色/alpha 把模型染黑或变透明——OptiFine 在 hand pass
             // 前遗留的颜色状态与 vanilla 不同，该遗留值一旦偏暗或 alpha 偏低，第一人称整枪会表现为不可见。
-            val previousColorBuf = BufferUtils.createFloatBuffer(4)
-            GL11.glGetFloat(GL11.GL_CURRENT_COLOR, previousColorBuf)
-            val previousColorR = previousColorBuf.get(0)
-            val previousColorG = previousColorBuf.get(1)
-            val previousColorB = previousColorBuf.get(2)
-            val previousColorA = previousColorBuf.get(3)
+            currentColorBuffer.clear()
+            GL11.glGetFloat(GL11.GL_CURRENT_COLOR, currentColorBuffer)
+            val previousColorR = currentColorBuffer.get(0)
+            val previousColorG = currentColorBuffer.get(1)
+            val previousColorB = currentColorBuffer.get(2)
+            val previousColorA = currentColorBuffer.get(3)
             GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F)
             stageProbe("before-snapshot")
             // 审计 B10：全量快照手持段可能触碰的固定管线 GL 状态，出口按原值恢复。
