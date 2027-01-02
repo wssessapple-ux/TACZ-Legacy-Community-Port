@@ -3,6 +3,7 @@ package com.tacz.legacy.client.registry
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.client.model.TACZPerspectiveAwareBakedModel
 import com.tacz.legacy.common.item.LegacyItems
+import com.tacz.legacy.common.item.equipment.LegacyCompatItems
 import net.minecraft.client.renderer.block.model.ModelResourceLocation
 import net.minecraft.item.Item
 import net.minecraftforge.client.event.ModelBakeEvent
@@ -36,6 +37,7 @@ internal object ModelRegisterer {
     @SubscribeEvent
     internal fun onModelRegister(event: ModelRegistryEvent): Unit {
         LegacyItems.allItems.forEach(::registerInventoryModel)
+        LegacyCompatItems.compatItems.forEach(::registerInventoryModel)
     }
 
     @SubscribeEvent

@@ -27,7 +27,7 @@ import net.minecraftforge.fml.relauncher.SideOnly
  * 使用完成后施加治疗 / 移除指定或分类效果（@beneficial / @harmful / @neutral）/ 追加药水效果 / 恢复饥饿与饱食度；
  * 按耐久或数量消耗。支持共享冷却（按 cooldownCategory 分组）与 toggle 模式二次右键取消。
  */
-internal class ConsumableItem : Item() {
+internal open class ConsumableItem : Item() {
 
     override fun getSubItems(tab: net.minecraft.creativetab.CreativeTabs, items: NonNullList<ItemStack>) {
         if (!isInCreativeTab(tab)) return

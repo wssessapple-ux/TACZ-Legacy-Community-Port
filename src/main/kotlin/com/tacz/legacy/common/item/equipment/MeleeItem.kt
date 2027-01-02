@@ -32,7 +32,7 @@ import kotlin.math.hypot
  * 链路：索敌（cone 角度锥 / obb 有向盒）→ 出伤（攻击伤害属性 × factor，暴击 ×1.5）→ 击退 → 命中耐久损耗；
  * attributes 通过 [EquipmentAttributeResolver] 映射为手部装备属性修饰。冷却按攻击段 cooldown（tick）分组存储。
  */
-internal class MeleeItem : Item() {
+internal open class MeleeItem : Item() {
 
     override fun getSubItems(tab: net.minecraft.creativetab.CreativeTabs, items: NonNullList<ItemStack>) {
         if (!isInCreativeTab(tab)) return

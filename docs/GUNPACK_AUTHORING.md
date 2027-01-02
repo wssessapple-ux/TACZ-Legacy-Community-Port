@@ -235,6 +235,7 @@
 - **UGC 近战**：OBB 翻滚角 `roll` 已接入（绕前向轴旋转命中盒）；`movement.speed`（挥砍前冲量）已接入；左右攻击多段 combo 轮换已接入（按连击计数 `combo % 段数` 轮播左右各自序列）；攻击段 `delay`、`movement.delay`（冲量延迟）、`draw_time` / `put_away_time` 尚未接入；`enchantment_value` 受 1.12.2 物品 API 限制（附魔能力无 stack 入参，原版调用方拿不到物品数据），当前硬编码 14，与上游口径一致。
 - **UGC 投掷物**：实体直撞 `hit_damage` 已接入（命中非投掷者的生物按配置出投掷伤害，命中后反弹）；`put_away_time`；闪光 / 烟雾 / 粘性 / 区域云等实体类型分支留空，当前统一走爆炸手雷物理。
 - **UGC 消耗品未接**：`draw_time` / `put_away_time`。
+- **UGC 占位 ID 桥接**：旧 LesRaisins 包按 `lrtactical:melee / throwable / consumable / detonator` 引用占位物品，本端已在注册表登记同名替身，配方材料与成品按这些 ID 引用可命中；`lrtactical:flash_shield` 本端无骨架，未注册。桥接仅占物品位，LRT 专属实体 / 自定义类型 / 附魔 / 效果 / 粒子仍未接入（见上）；包内条目 ID 用包自身 namespace，与占位 ID 无关。
 - **UGC 第三人称动作回放 TODO**：捏雷 / 抛出 / 中断（投掷物）、挥砍姿态 / 音效（近战）、饮用 / 进食动作 / 音效（消耗品）报文已送达客户端，回放尚未接入，其他玩家暂看不到 UGC 物品动作。
 - **手臂肘部**：1.12.2 没有 ModelPart，手臂只能整体刚性旋转，**肘部不能弯曲**。
 - **腰射镜片**：未开镜时镜片有透视错位，分划刻线暂未随镜显示，待渲染层重写。

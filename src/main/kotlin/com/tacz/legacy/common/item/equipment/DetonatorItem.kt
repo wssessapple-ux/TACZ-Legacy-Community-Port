@@ -19,7 +19,7 @@ import net.minecraft.world.World
  *
  * 实体 id 为世界内临时编号，重载/跨维度后记录失效，与上游 UUID 方案一致地不做持久化绑定。
  */
-internal class DetonatorItem : Item() {
+internal open class DetonatorItem : Item() {
 
     override fun getSubItems(tab: net.minecraft.creativetab.CreativeTabs, items: NonNullList<ItemStack>) {
         // 刻意留空：遥控起爆器仅由 remoteDetonation 投掷物出手交接，不进创造栏/物品列表。

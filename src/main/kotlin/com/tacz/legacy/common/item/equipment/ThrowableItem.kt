@@ -32,7 +32,7 @@ import net.minecraftforge.fml.relauncher.SideOnly
  *
  * 遥控起爆器（remoteDetonation）与第三人称动作回放动画保留后续接入。
  */
-internal class ThrowableItem : Item() {
+internal open class ThrowableItem : Item() {
 
     override fun getSubItems(tab: net.minecraft.creativetab.CreativeTabs, items: NonNullList<ItemStack>) {
         if (!isInCreativeTab(tab)) return
