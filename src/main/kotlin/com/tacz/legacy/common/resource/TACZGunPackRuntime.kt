@@ -1772,7 +1772,7 @@ internal object TACZRemotePackStore {
 
 /** 包名归一化：压缩包与解压目录视为同名（`foo.zip` / `foo`）。 */
 internal fun packKeyOf(name: String): String =
-    name.lowercase(Locale.ROOT).removeSuffix(".zip")
+    name.trim().lowercase(Locale.ROOT).removeSuffix(".zip")
 
 private class TACZMemoryPackSource(
     private val entries: Map<String, String>,
