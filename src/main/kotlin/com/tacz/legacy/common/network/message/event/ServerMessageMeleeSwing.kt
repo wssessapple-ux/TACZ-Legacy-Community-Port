@@ -48,7 +48,7 @@ public class ServerMessageMeleeSwing() : IMessage {
                 val entity = world.getEntityByID(message.playerId)
                 if (entity is EntityLivingBase) {
                     // 回放原版主手挥臂姿态；包内分段动作 / 音效由枪包自带资源决定，本端不内置补全。
-                    entity.swingHand(EnumHand.MAIN_HAND)
+                    entity.swingArm(EnumHand.MAIN_HAND)
                 }
             }
             return null
