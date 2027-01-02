@@ -46,12 +46,12 @@ internal open class MeleeItem : Item() {
         }
     }
 
-    fun getMeleeId(stack: ItemStack): ResourceLocation? {
+    open fun getMeleeId(stack: ItemStack): ResourceLocation? {
         val value = stack.tagCompound?.getString(TAG).orEmpty()
         return value.takeIf(String::isNotBlank)?.let(::ResourceLocation)
     }
 
-    fun setMeleeId(stack: ItemStack, id: ResourceLocation?) {
+    open fun setMeleeId(stack: ItemStack, id: ResourceLocation?) {
         if (id == null) {
             ensureTag(stack).removeTag(TAG)
             return
