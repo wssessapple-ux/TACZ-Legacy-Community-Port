@@ -43,6 +43,8 @@ public data class LegacyGunSmithIngredient(
     val ingredient: Ingredient,
     val count: Int,
     val previewStack: ItemStack? = null,
+    /** 解析失败时保留的原始材料描述（物品 ID / tag），用于禁用配方时在日志里定位是哪一项材料未解析。 */
+    val unresolved: String? = null,
 )
 
 public data class LegacyGunSmithRecipe(
@@ -211,8 +213,12 @@ internal object LegacyGunSmithingRuntime {
                 ?.mapNotNull { materialElement -> parseMaterial(materialElement, context) }
                 .orEmpty()
             // Recipe disabled: contains a material not resolvable in 1.12.2 (e.g. crying_obsidian).
-            if (materials.any { it.ingredient == Ingredient.EMPTY }) {
-                TACZLegacy.logger.warn("GunSmith recipe {} disabled: contains unresolved material (e.g. 1.16+ item crying_obsidian) not available in 1.12.2", definition.id)
+            val unresolved = materials.filter { it.ingredient === Ingredient.EMPTY }.mapNotNull { it.unresolved }
+            if (unresolved.isNotEmpty()) {
+                TACZLegacy.logger.warn(
+                    "GunSmith recipe {} disabled: unresolved material(s) not available in 1.12.2: {}",
+                    definition.id, unresolved.joinToString(", "),
+                )
                 return@runCatching null
             }
             LegacyGunSmithRecipe(
@@ -236,7 +242,31 @@ internal object LegacyGunSmithingRuntime {
         val ingredient = parseIngredient(itemElement, context)
         val count = JsonUtils.getInt(obj, "count", 1).coerceAtLeast(1)
         val previewStack = parsePreviewStack(itemElement)
-        return LegacyGunSmithIngredient(ingredient = ingredient, count = count, previewStack = previewStack)
+        val unresolved = if (ingredient === Ingredient.EMPTY) describeMaterial(itemElement) else null
+        return LegacyGunSmithIngredient(
+            ingredient = ingredient,
+            count = count,
+            previewStack = previewStack,
+            unresolved = unresolved,
+        )
+    }
+
+    /** 提取未解析材料的可读描述（物品 ID / tag），供禁用配方日志定位。 */
+    private fun describeMaterial(element: JsonElement): String? = when {
+        element.isJsonPrimitive -> element.asString.takeIf { it.isNotBlank() }
+        element.isJsonArray -> element.asJsonArray
+            .mapNotNull { describeMaterial(it) }
+            .joinToString(" | ")
+            .takeIf { it.isNotBlank() }
+        element.isJsonObject -> {
+            val o = element.asJsonObject
+            when {
+                o.has("tag") -> "tag:${JsonUtils.getString(o, "tag", "")}"
+                o.has("item") -> "item:${JsonUtils.getString(o, "item", "")}"
+                else -> o.toString()
+            }
+        }
+        else -> null
     }
 
     private fun parsePreviewStack(itemElement: JsonElement): ItemStack? {
@@ -282,23 +312,33 @@ internal object LegacyGunSmithingRuntime {
     /**
      * 普通物品材料解析。1.20 枪包材料写 `{"item": {"item": "minecraft:coal"}}`，
      * 直接走 Forge [CraftingHelper] 在带命名空间的 vanilla 物品名上会解析失败；
-     * 这里按 [ForgeRegistries] 注册表自行解析，兼容 `minecraft:coal` 与不带命名空间两种写法。
+     * 这里按 [ForgeRegistries] 注册表自行解析，兼容 `minecraft:coal` 全名与裸名两种写法。
+     * 裸名（无 `:`）先按 1.20 语义解析到 `minecraft:`，取不到再回退枪包命名空间。
+     * `data: 32767` 按损伤值通配处理。
      * 1.16+ 才加入、1.12.2 不存在的物品（netherite/amethyst/copper 等）解析为 [Ingredient.EMPTY]，
      * 由 [parseRecipe] 的未解析材料降级逻辑禁用整条配方。
      */
     private fun parseRegisteredItemIngredient(obj: JsonObject, context: JsonContext): Ingredient {
         val rawId = JsonUtils.getString(obj, "item", "")
         if (rawId.isBlank()) return Ingredient.EMPTY
-        val loc = try {
-            if (rawId.contains(':')) ResourceLocation(rawId) else ResourceLocation(context.modId, rawId)
-        } catch (_: IllegalArgumentException) {
-            return Ingredient.EMPTY
+        val candidates = if (rawId.contains(':')) {
+            listOf(runCatching { ResourceLocation(rawId) }.getOrNull())
+        } else {
+            listOf(
+                runCatching { ResourceLocation("minecraft", rawId) }.getOrNull(),
+                runCatching { ResourceLocation(context.modId, rawId) }.getOrNull(),
+            )
         }
-        val item = ForgeRegistries.ITEMS.getValue(loc) ?: return Ingredient.EMPTY
-        if (item === Items.AIR) return Ingredient.EMPTY
-        val meta = JsonUtils.getInt(obj, "data", 0)
+        val item = candidates.filterNotNull()
+            .firstNotNullOfOrNull { ForgeRegistries.ITEMS.getValue(it)?.takeIf { that -> that !== Items.AIR } }
+            ?: return Ingredient.EMPTY
+        val meta = wildcardMeta(JsonUtils.getInt(obj, "data", 0))
         return Ingredient.fromStacks(ItemStack(item, 1, meta))
     }
+
+    /** 损伤值 32767（[OreDictionary.WILDCARD_VALUE]）按通配处理，其余原样保留。 */
+    private fun wildcardMeta(rawMeta: Int): Int =
+        if (rawMeta == OreDictionary.WILDCARD_VALUE) OreDictionary.WILDCARD_VALUE else rawMeta
 
     /**
      * `forge:partial_nbt` / `tacz:partial_nbt` 配方材料解析。
@@ -307,14 +347,20 @@ internal object LegacyGunSmithingRuntime {
      */
     private fun parsePartialNbtIngredient(obj: JsonObject, context: JsonContext): Ingredient {
         val rawItemId = JsonUtils.getString(obj, "item")
-        val itemId = if (rawItemId.contains(':')) {
-            ResourceLocation(rawItemId)
+        val candidates = if (rawItemId.contains(':')) {
+            listOf(runCatching { ResourceLocation(rawItemId) }.getOrNull())
         } else {
-            ResourceLocation(context.modId, rawItemId)
+            listOf(
+                runCatching { ResourceLocation("minecraft", rawItemId) }.getOrNull(),
+                runCatching { ResourceLocation(context.modId, rawItemId) }.getOrNull(),
+            )
         }
-        val item = ForgeRegistries.ITEMS.getValue(itemId)
-            ?: throw JsonSyntaxException("Unknown item '$rawItemId'")
-        val meta = JsonUtils.getInt(obj, "data", 0)
+        // 物品缺失与普通材料一致，静默降级为 EMPTY，由配方降级逻辑禁用整条配方；
+        // 不再抛 JsonSyntaxException（仅 NBT 格式非法仍按配方错误抛出）。
+        val item = candidates.filterNotNull()
+            .firstNotNullOfOrNull { ForgeRegistries.ITEMS.getValue(it)?.takeIf { that -> that !== Items.AIR } }
+            ?: return Ingredient.EMPTY
+        val meta = wildcardMeta(JsonUtils.getInt(obj, "data", 0))
         val sampleStack = ItemStack(item, 1, meta)
         val nbtElement = obj.get("nbt")
         val requiredTag = when {
@@ -358,10 +404,15 @@ internal object LegacyGunSmithingRuntime {
             "forge:dusts/redstone" -> listOf(ItemStack(Items.REDSTONE))
             "forge:dusts/glowstone" -> listOf(ItemStack(Items.GLOWSTONE_DUST))
             "forge:gems/diamond" -> listOf(ItemStack(Items.DIAMOND))
+            "forge:gems/emerald" -> listOf(ItemStack(Items.EMERALD))
             "forge:gems/quartz" -> listOf(ItemStack(Items.QUARTZ))
             "forge:gems/lapis" -> listOf(ItemStack(Items.DYE, 1, 4))
+            "forge:nuggets/iron" -> listOf(ItemStack(Items.IRON_NUGGET))
+            "forge:nuggets/gold" -> listOf(ItemStack(Items.GOLD_NUGGET))
             "forge:ingots/iron" -> listOf(ItemStack(Items.IRON_INGOT))
             "forge:ingots/gold" -> listOf(ItemStack(Items.GOLD_INGOT))
+            "forge:string" -> listOf(ItemStack(Items.STRING))
+            "forge:rods/wooden" -> listOf(ItemStack(Items.STICK))
             else -> emptyList()
         }
     }
@@ -369,6 +420,10 @@ internal object LegacyGunSmithingRuntime {
     private fun oreDictionaryName(tagId: String): String? {
         if (tagId == "minecraft:logs") {
             return "logWood"
+        }
+        // 1.12.2 木棍矿物词典名为 stickWood，不能按 rods/wooden 推断成 rodWooden。
+        if (tagId == "forge:rods/wooden") {
+            return "stickWood"
         }
         if (!tagId.startsWith("forge:")) {
             return null
