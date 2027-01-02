@@ -8,6 +8,7 @@ import com.tacz.legacy.client.event.FirstPersonRenderGunEvent
 import com.tacz.legacy.client.event.LegacyClientFireFxHandler
 import com.tacz.legacy.client.event.LegacyClientHitMarkHandler
 import com.tacz.legacy.client.event.LegacyClientInputEventHandler
+import com.tacz.legacy.client.event.LegacyMeleeInputHandler
 import com.tacz.legacy.client.event.LegacyClientOverlayEventHandler
 import com.tacz.legacy.client.event.TACZCameraRecoilHandler
 import com.tacz.legacy.client.foundation.FocusedSmokeClientHooks
@@ -88,6 +89,7 @@ internal class ClientProxy : CommonProxy() {
         MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.event.LegacyGunDisplayCaseHighlightHandler)
         MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.event.LegacyDisplayCaseLockHint)
         MinecraftForge.EVENT_BUS.register(LegacyClientInputEventHandler)
+        MinecraftForge.EVENT_BUS.register(LegacyMeleeInputHandler)
         MinecraftForge.EVENT_BUS.register(LegacyClientOverlayEventHandler)
         MinecraftForge.EVENT_BUS.register(FocusedSmokeClientHooks)
         MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.gui.LegacyCreativePackSidebar)

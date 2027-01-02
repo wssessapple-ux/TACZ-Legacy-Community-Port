@@ -3,6 +3,7 @@ package com.tacz.legacy.common.network.message.event
 import io.netty.buffer.ByteBuf
 import net.minecraft.client.Minecraft
 import net.minecraft.entity.EntityLivingBase
+import net.minecraft.util.EnumHand
 import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
@@ -46,7 +47,8 @@ public class ServerMessageMeleeSwing() : IMessage {
                 val world = mc.world ?: return@addScheduledTask
                 val entity = world.getEntityByID(message.playerId)
                 if (entity is EntityLivingBase) {
-                    // TODO(ugc-melee): 回放挥砍动作/音效；按 indexId 与 attackSide 选择挥动姿态。
+                    // 回放原版主手挥臂姿态；包内分段动作 / 音效由枪包自带资源决定，本端不内置补全。
+                    entity.swingHand(EnumHand.MAIN_HAND)
                 }
             }
             return null

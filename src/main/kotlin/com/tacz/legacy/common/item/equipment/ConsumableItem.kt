@@ -6,6 +6,7 @@ import com.tacz.legacy.common.network.message.event.ServerMessageConsumableUse
 import com.tacz.legacy.common.resource.equipment.ConsumableData
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.EnumAction
 import net.minecraft.item.Item
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
@@ -73,6 +74,10 @@ internal open class ConsumableItem : Item() {
 
     override fun onItemRightClick(worldIn: World, playerIn: EntityPlayer, handIn: EnumHand): ActionResult<ItemStack> {
         val held = playerIn.getHeldItem(handIn)
+        // 副手拒绝使用，对齐 LRT 交互口径。
+        if (handIn == EnumHand.OFF_HAND) {
+            return fail(held)
+        }
         val entry = EquipmentItemSupport.consumable(getConsumableId(held) ?: return fail(held)) ?: return fail(held)
         val data = entry.data
 
@@ -87,7 +92,25 @@ internal open class ConsumableItem : Item() {
             return fail(held)
         }
 
+        playerIn.setActiveHand(handIn)
         return ActionResult.newResult(EnumActionResult.SUCCESS, held)
+    }
+
+    /** 使用姿态：饮用/进食动作（1.12.2 固定管线无包内动画，仅给原版 DRINK 姿态）。 */
+    override fun getItemUseAction(stack: ItemStack): EnumAction = EnumAction.DRINK
+
+    /** toggle 模式：读条达到 useDuration 后自动完成并结束使用，对齐 LRT onUseTick。 */
+    override fun onUsingTick(stack: ItemStack, player: EntityLivingBase, count: Int) {
+        if (player.world.isRemote) return
+        val entry = EquipmentItemSupport.consumable(getConsumableId(stack) ?: return) ?: return
+        val data = entry.data
+        if (data.useMode != "toggle") return
+        // count 为剩余使用时长；已用 = 最大时长 - 剩余。
+        val used = getMaxItemUseDuration(stack) - count
+        if (used >= data.useDuration) {
+            onItemUseFinish(stack, player.world, player)
+            player.stopActiveHand()
+        }
     }
 
     private fun fail(stack: ItemStack): ActionResult<ItemStack> =
@@ -163,6 +186,8 @@ internal open class ConsumableItem : Item() {
     }
 
     private fun consumeAfterUse(stack: ItemStack, entity: EntityLivingBase, data: ConsumableData) {
+        // 创造模式不消耗物品 / 耐久。
+        if (entity is EntityPlayer && entity.capabilities.isCreativeMode) return
         if (data.maxDurability > 0) {
             stack.damageItem(data.durabilityDamage, entity)
         } else {

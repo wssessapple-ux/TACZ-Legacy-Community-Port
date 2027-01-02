@@ -11,6 +11,7 @@ import com.tacz.legacy.common.event.LegacyAmmoStorageInteractionHandler
 import com.tacz.legacy.common.event.LegacyCraftingAdvancementHandler
 import com.tacz.legacy.common.event.LegacyMissingMappingHandler
 import com.tacz.legacy.common.event.LootInjectionHandler
+import com.tacz.legacy.common.event.MeleeItemInteractionGuardHandler
 import com.tacz.legacy.common.event.PreventGunLeftClickHandler
 import com.tacz.legacy.common.foundation.FocusedSmokeRuntime
 import com.tacz.legacy.common.gui.LegacyGuiHandler
@@ -34,6 +35,7 @@ internal open class CommonProxy {
         MinecraftForge.EVENT_BUS.register(SoundRegisterer)
         MinecraftForge.EVENT_BUS.register(LegacyMissingMappingHandler)
         MinecraftForge.EVENT_BUS.register(PreventGunLeftClickHandler)
+        MinecraftForge.EVENT_BUS.register(MeleeItemInteractionGuardHandler)
         MinecraftForge.EVENT_BUS.register(com.tacz.legacy.common.event.LegacyGunDisplayInteractionHandler)
         MinecraftForge.EVENT_BUS.register(FpvPilotGuardHandler)
         MinecraftForge.EVENT_BUS.register(ShooterTickHandler)
