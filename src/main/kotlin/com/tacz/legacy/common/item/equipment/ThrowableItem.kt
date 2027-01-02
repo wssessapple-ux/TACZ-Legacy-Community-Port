@@ -8,6 +8,7 @@ import com.tacz.legacy.common.network.message.event.ServerMessageThrowableState
 import com.tacz.legacy.common.resource.equipment.ThrowableData
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.item.EnumAction
 import net.minecraft.item.Item
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
@@ -67,6 +68,9 @@ internal open class ThrowableItem : Item() {
     /** 使用时长挂起：等待松手或温雷超时，不按固定读条结束。 */
     override fun getMaxItemUseDuration(stack: ItemStack): Int = 72000
 
+    /** 投掷物拉弓姿态（对齐 LRT UseAnim.BOW）。 */
+    override fun getItemUseAction(stack: ItemStack): EnumAction = EnumAction.BOW
+
     override fun getItemStackDisplayName(stack: ItemStack): String {
         val id = getThrowableId(stack) ?: return super.getItemStackDisplayName(stack)
         val entry = EquipmentItemSupport.throwable(id) ?: return EquipmentItemSupport.prettyName(id)
@@ -105,7 +109,8 @@ internal open class ThrowableItem : Item() {
         val entry = EquipmentItemSupport.throwable(getThrowableId(stack) ?: return) ?: return
         val data = entry.data
 
-        val used = entityLiving.itemInUseMaxCount
+        // timeLeft 为剩余使用时长；已用 = 最大时长 - 剩余。
+        val used = getMaxItemUseDuration(stack) - timeLeft
         // 准备时间门槛：握持不足不抛、不消耗。
         if (used < data.prepareTime) return
 
@@ -121,7 +126,8 @@ internal open class ThrowableItem : Item() {
         val data = entry.data
         if (!data.cookable) return
 
-        val used = player.itemInUseMaxCount
+        // count 为剩余使用时长；已用 = 最大时长 - 剩余。
+        val used = getMaxItemUseDuration(stack) - count
         // 温雷耗尽：达到 prepareTime + 实体寿命 → 原地起爆并结束使用。
         if (used >= data.prepareTime + data.entity.lifeTime) {
             throwThrowable(player.world, player, stack, data, entry.id, data.entity.lifeTime)
@@ -130,8 +136,8 @@ internal open class ThrowableItem : Item() {
     }
 
     /**
-     * C2S 报文收口入口（备用通道）：START 进入使用并校验冷却，THROW 按准备时长校验后抛出。
-     * 主交互路径仍走原版 Item 钩子；本方法供后续动作/动画同步报文复用，避免重复出伤逻辑。
+     * C2S 报文收口入口（备用通道）：START 进入使用并校验冷却，THROW 直接抛出。
+     * 主交互路径仍走原版 Item 钩子（准备时长门槛在那里守护）；本方法供后续动作/动画同步报文复用。
      */
     fun handleServerAction(player: EntityPlayer, stack: ItemStack, state: Byte) {
         if (player.world.isRemote) return
@@ -145,10 +151,8 @@ internal open class ThrowableItem : Item() {
                 broadcastState(player, stack, STATE_START)
             }
             STATE_THROW -> {
-                val used = player.itemInUseMaxCount
-                if (used < data.prepareTime) return
-                val cooked = if (data.cookable) (used - data.prepareTime).coerceAtLeast(0) else 0
-                throwThrowable(player.world, player, stack, data, entry.id, cooked)
+                // 备用通道无回调剩余形参，准备时长门槛由主路径原版钩子守护；此处不扣温雷寿命。
+                throwThrowable(player.world, player, stack, data, entry.id, 0)
             }
             else -> Unit
         }
@@ -165,7 +169,10 @@ internal open class ThrowableItem : Item() {
         val entity = EntityGrenade(world, player, data, data.explode, cookedTicks)
         entity.shootFromRotation(player)
         world.spawnEntity(entity)
-        stack.shrink(1)
+        // 创造模式不消耗投掷物堆叠。
+        if (!player.capabilities.isCreativeMode) {
+            stack.shrink(1)
+        }
         EquipmentCooldown.addCooldown(player, cooldownCategory(id, data.cooldownCategory), data.cooldown)
 
         // 遥控起爆：出手后交接雷管，记录被引爆实体；右键雷管远程起爆。

@@ -3,6 +3,7 @@ package com.tacz.legacy.common.network.message.event
 import io.netty.buffer.ByteBuf
 import net.minecraft.client.Minecraft
 import net.minecraft.entity.EntityLivingBase
+import net.minecraft.util.EnumHand
 import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler
@@ -47,7 +48,11 @@ public class ServerMessageThrowableState() : IMessage {
                 val world = mc.world ?: return@addScheduledTask
                 val entity = world.getEntityByID(message.playerId)
                 if (entity is EntityLivingBase) {
-                    // TODO(ugc-throw): 回放捏雷/抛出/中断动作；按 state 切换姿态。
+                    // state=1 松手抛出：回放原版主手挥臂姿态；捏雷(0)/中断(2)无对应原版姿态。
+                    // 包内分段动作 / 音效由枪包自带资源提供，本端不内置补全。
+                    if (message.state == 1.toByte()) {
+                        entity.swingArm(EnumHand.MAIN_HAND)
+                    }
                 }
             }
             return null

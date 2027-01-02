@@ -48,6 +48,9 @@ internal open class DetonatorItem : Item() {
 
     override fun onItemRightClick(worldIn: World, playerIn: EntityPlayer, handIn: EnumHand): ActionResult<ItemStack> {
         val stack = playerIn.getHeldItem(handIn)
+        if (handIn == EnumHand.OFF_HAND) {
+            return ActionResult.newResult(EnumActionResult.PASS, stack)
+        }
         if (worldIn.isRemote) {
             return ActionResult.newResult(EnumActionResult.PASS, stack)
         }
