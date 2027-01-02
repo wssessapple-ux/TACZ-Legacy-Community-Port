@@ -247,15 +247,16 @@ internal object TaczServerCommand : CommandBase() {
 
     /** 把快照里的枪 / 配件 / 弹药 / UGC 按 ResourceLocation.namespace 归集计数。 */
     private fun countByNamespace(snapshot: com.tacz.legacy.common.resource.TACZRuntimeSnapshot): Map<String, PackCounts> {
-        fun tally(map: Map<ResourceLocation, *>): MutableMap<String, Int> =
-            mutableMapOf<String, Int>().also { acc ->
-                map.keys.forEach { acc.merge(it.namespace, 1, Int::plus) }
-            }
+        fun tally(vararg maps: Map<ResourceLocation, *>): MutableMap<String, Int> {
+            val acc = mutableMapOf<String, Int>()
+            maps.forEach { map -> map.keys.forEach { acc.merge(it.namespace, 1, Int::plus) } }
+            return acc
+        }
 
         val guns = tally(snapshot.guns)
         val attachments = tally(snapshot.attachments)
         val ammos = tally(snapshot.ammos)
-        val ugc = tally(snapshot.melee + snapshot.throwables + snapshot.consumables)
+        val ugc = tally(snapshot.melee, snapshot.throwables, snapshot.consumables)
         val namespaces = (guns.keys + attachments.keys + ammos.keys + ugc.keys).distinct()
         return namespaces.associateWith { ns ->
             PackCounts(guns[ns] ?: 0, attachments[ns] ?: 0, ammos[ns] ?: 0, ugc[ns] ?: 0)
@@ -323,7 +324,7 @@ internal object TaczServerCommand : CommandBase() {
         val tags = mutableListOf<String>()
         if (diskEntries != null && diskEntries.size > 1) tags += "duplicate"
         if (remoteOverride && !diskEntries.isNullOrEmpty()) tags += "remote-override"
-        return tags.ifEmpty { null }
+        return if (tags.isEmpty()) null else tags.joinToString(", ")
     }
 
     private fun handlePackIssues(sender: ICommandSender) {
